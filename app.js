@@ -76,32 +76,17 @@
     classic: { title: 'كلمة اليوم', boards: 1, tries: 6, salt: 0 },
     endless: { title: 'لا نهائي', boards: 1, tries: 6, salt: 1 },
     dordle: { title: 'دوردل', boards: 2, tries: 7, salt: 2 },
-    quordle: {
-      title: 'كووردل', boards: 4, tries: 9, salt: 3,
-      variants: {
-        classic: { name: 'كلاسيك', tries: 9, note: '9 محاولات لأربع كلمات' },
-        extreme: { name: 'إكستريم', tries: 8, note: '8 محاولات بس' },
-        chill: { name: 'تشيل', tries: 12, note: '12 محاولة، أسهل' }
-      }
-    },
-    octordle: {
-      title: 'أوكتوردل', boards: 8, tries: 13, salt: 4,
-      variants: {
-        classic: { name: 'كلاسيك', tries: 13, note: '13 محاولة لتمانية كلمات' },
-        extreme: { name: 'إكستريم', tries: 12, note: '12 محاولة بس' },
-        chill: { name: 'تشيل', tries: 16, note: '16 محاولة، أسهل' }
-      }
-    },
-    word500: {
-      title: 'وورد 500', boards: 1, tries: 8, salt: 5, counts: true,
-      variants: {
-        easy: { name: 'سهل', dot: 'g', note: 'مفيش حروف صعبة ومفيش حروف مكررة', pool: 'easy' },
-        mid: { name: 'متوسط', dot: 'y', note: 'مفيش حروف مكررة', pool: 'mid' },
-        hard: { name: 'صعب', dot: 'o', note: 'أي كلمة، بأي حروف', pool: 'hard' }
-      }
-    },
+    quordle: { title: 'كووردل', boards: 4, tries: 9, salt: 3 },
+    octordle: { title: 'أوكتوردل', boards: 8, tries: 13, salt: 4 },
+    word500: { title: 'وورد 500', boards: 1, tries: 8, salt: 5, counts: true },
     dont: { title: 'دونت ووردل', boards: 1, tries: 6, salt: 6, avoid: true }
   };
+
+  var KB = [
+    ['ض', 'ص', 'ث', 'ق', 'ف', 'غ', 'ع', 'ه', 'خ', 'ح', 'ج', 'د'],
+    ['ش', 'س', 'ي', 'ب', 'ل', 'ا', 'ت', 'ن', 'م', 'ك', 'ط'],
+    ['ذ', 'ئ', 'ء', 'ؤ', 'ر', 'لا', 'ى', 'ة', 'و', 'ز', 'ظ', '⌫']
+  ];
 
   var state = null;
   var prefs = loadPrefs();
@@ -121,7 +106,7 @@
   }
   function saveProgress() {
     if (!state || state.mode === 'endless') return;
-    try { localStorage.setItem(storeKey(state.mode), JSON.stringify({ guesses: state.guesses, answers: state.answers, variant: state.variant || null, undos: state.undos })); } catch (e) {}
+    try { localStorage.setItem(storeKey(state.mode), JSON.stringify({ guesses: state.guesses, answers: state.answers, level: state.level || null })); } catch (e) {}
   }
 
   function score(guess, answer) {
@@ -139,24 +124,19 @@
     return res;
   }
 
-  function startMode(mode, key) {
-    var base = MODES[mode];
+  function startMode(mode, level) {
+    var cfg = MODES[mode];
     var prev = loadProgress(mode);
-    var variant = null, v = null, cfg = base, k;
-    if (base.variants) {
-      variant = (key && base.variants[key]) ? key : ((prev && prev.variant && base.variants[prev.variant]) ? prev.variant : 'classic');
-      if (!base.variants[variant]) variant = 'classic';
-      v = base.variants[variant];
-      cfg = {};
-      for (k in base) { if (Object.prototype.hasOwnProperty.call(base, k)) cfg[k] = base[k]; }
-      cfg.tries = v.tries || base.tries;
-    }
     var answers, guesses = [];
-    var resume = prev && prev.answers && prev.answers.length === cfg.boards && (!variant || prev.variant === variant);
-    if (resume) {
+    if (mode === 'word500') {
+      level = level || (prev && prev.level) || 'mid';
+      if (prev && prev.level === level && prev.answers && prev.answers.length === cfg.boards) {
+        answers = prev.answers; guesses = prev.guesses || [];
+      } else {
+        answers = [poolPick(level)];
+      }
+    } else if (prev && prev.answers && prev.answers.length === cfg.boards) {
       answers = prev.answers; guesses = prev.guesses || [];
-    } else if (mode === 'word500') {
-      answers = [poolPick(v.pool)];
     } else if (mode === 'classic') {
       answers = [classicIndex()];
     } else if (mode === 'endless') {
@@ -165,8 +145,7 @@
       answers = seeded(puzzleNo() * 97 + cfg.salt * 7919, cfg.boards, [classicIndex()]);
     }
     state = {
-      mode: mode, cfg: cfg, variant: variant, answers: answers, guesses: guesses,
-      undos: (prev && resume && typeof prev.undos === 'number') ? prev.undos : 5,
+      mode: mode, cfg: cfg, answers: answers, guesses: guesses, level: level || null,
       current: '', done: false, won: false, message: ''
     };
     replay();
@@ -227,8 +206,9 @@
     return best;
   }
 
-  function dontConstraints() {
-    var greens = {}, yellows = {}, grays = {};
+  function dontViolation(g) {
+    var f = fold(g).split('');
+    var greens = {}, yellows = {}, grays = {}, i, ch;
     state.guesses.forEach(function (pg, gi) {
       var per = state.results[gi];
       if (!per || !per[0]) return;
@@ -242,60 +222,16 @@
     });
     Object.keys(greens).forEach(function (idx) { delete grays[greens[idx]]; delete yellows[greens[idx]]; });
     Object.keys(yellows).forEach(function (c) { delete grays[c]; });
-    return { greens: greens, yellows: yellows, grays: grays };
-  }
-
-  function breaksClue(f, cons) {
-    var i, ch;
-    for (ch in cons.grays) { if (f.indexOf(ch) !== -1) return 'الحرف «' + ch + '» مش موجود في الكلمة'; }
-    for (i in cons.greens) { if (f[+i] !== cons.greens[i]) return 'لازم تحط «' + cons.greens[i] + '» في نفس المكان'; }
-    for (ch in cons.yellows) { if (f.indexOf(ch) === -1) return 'الحرف «' + ch + '» لازم يكون في الكلمة'; }
+    for (ch in grays) {
+      if (f.indexOf(ch) !== -1) return 'الحرف «' + ch + '» مش موجود في الكلمة';
+    }
+    for (i in greens) {
+      if (f[+i] !== greens[i]) return 'لازم تحط «' + greens[i] + '» في نفس المكان';
+    }
+    for (ch in yellows) {
+      if (f.indexOf(ch) === -1) return 'الحرف «' + ch + '» لازم يكون في الكلمة';
+    }
     return null;
-  }
-
-  function dontViolation(g) { return breaksClue(fold(g).split(''), dontConstraints()); }
-
-  function dontRemaining() {
-    if (!ALLOWED || !ALLOWED.size) return null;
-    var cons = dontConstraints(), n = 0;
-    ALLOWED.forEach(function (w) {
-      if (w.length === 5 && !breaksClue(w.split(''), cons)) n++;
-    });
-    return n;
-  }
-
-  function word500Hint() {
-    if (!ALLOWED || !ALLOWED.size) return null;
-    var prev = [];
-    state.guesses.forEach(function (g, gi) {
-      var per = state.results[gi];
-      if (!per || !per[0]) return;
-      var c = 0, p = 0;
-      per[0].forEach(function (x) { if (x === 'correct') c++; else if (x === 'present') p++; });
-      prev.push({ g: fold(g), c: c, p: p });
-    });
-    var found = null;
-    ALLOWED.forEach(function (w) {
-      if (found || w.length !== 5) return;
-      for (var i = 0; i < prev.length; i++) {
-        var r = score(w, prev[i].g), c = 0, p = 0;
-        r.forEach(function (x) { if (x === 'correct') c++; else if (x === 'present') p++; });
-        if (c !== prev[i].c || p !== prev[i].p) return;
-      }
-      found = w;
-    });
-    return found;
-  }
-
-  function undo() {
-    if (!state || state.anim || !state.guesses.length) return;
-    if (!state.undos || state.undos <= 0) { state.message = 'مفيش تراجع تاني'; render(); return; }
-    state.guesses.pop();
-    state.undos--;
-    state.message = '';
-    replay();
-    saveProgress();
-    render();
   }
 
   function submit() {
@@ -307,9 +243,6 @@
     if (state.cfg.avoid) {
       var bad = dontViolation(g);
       if (bad) { state.message = bad; render(); return; }
-    } else if (prefs.hard && state.cfg.boards === 1 && state.guesses.length) {
-      var hardBad = dontViolation(g);
-      if (hardBad) { state.message = hardBad; render(); return; }
     }
     state.guesses.push(g);
     state.current = '';
@@ -410,34 +343,8 @@
         '<div class="panel" id="panel" hidden>' +
           '<button class="row" data-act="toggle-dark"><span>الوضع</span><b>' + dark + '</b></button>' +
           '<button class="row" data-act="toggle-sound"><span>الصوت</span><b>' + (soundOn ? 'مفتوح' : 'مقفول') + '</b></button>' +
-          '<button class="row" data-act="toggle-hard"><span>الوضع الصعب</span><b>' + (prefs.hard ? 'مفتوح' : 'مقفول') + '</b></button>' +
         '</div>' +
       '</div>';
-  }
-
-  function openSheet(mode) {
-    var cfg = MODES[mode];
-    if (!cfg || !cfg.variants) return;
-    var old = document.getElementById('optsheet');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    var el = document.createElement('div');
-    el.id = 'optsheet';
-    el.className = 'sheet';
-    el.innerHTML = '<p class="sheet-title">' + esc(cfg.title) + ': اختار المستوى</p>' +
-      Object.keys(cfg.variants).map(function (k) {
-        var v = cfg.variants[k];
-        return '<button class="lvlrow" data-act="pick" data-mode="' + mode + '" data-key="' + k + '">' +
-          (v.dot ? '<i class="dot ' + v.dot + '"></i>' : '') +
-          '<b>' + esc(v.name) + '</b><span>' + esc(v.note || '') + '</span>' +
-        '</button>';
-      }).join('') +
-      '<button class="lvlrow cancel" data-act="closesheet">إلغاء</button>';
-    document.body.appendChild(el);
-  }
-
-  function closeSheet() {
-    var el = document.getElementById('optsheet');
-    if (el && el.parentNode) el.parentNode.removeChild(el);
   }
 
   function startHTML() {
@@ -445,7 +352,7 @@
       return '<i class="mark ' + c + '"></i>';
     }).join('');
     var others = ['dordle', 'quordle', 'octordle', 'word500', 'dont'].map(function (m) {
-      var d = { dordle: 'كلمتين في نفس الوقت، 7 محاولات', quordle: '4 كلمات في نفس الوقت، و3 مستويات', octordle: '8 كلمات في نفس الوقت، و3 مستويات', word500: '8 محاولات، والأرقام بتعدّ الحروف بس، و3 مستويات', dont: '6 محاولات، والمطلوب إنك متوصلش للكلمة' }[m];
+      var d = { dordle: 'كلمتين في نفس الوقت، 7 محاولات', quordle: '4 كلمات في نفس الوقت، 9 محاولات', octordle: '8 كلمات في نفس الوقت، 13 محاولة', word500: '8 محاولات، والألوان بتعدّ الحروف بس، و3 مستويات', dont: '6 محاولات، والمطلوب إنك متوصلش للكلمة' }[m];
       return '<button class="card" data-act="mode" data-mode="' + m + '"><b>' + MODES[m].title + '</b><span>' + d + '</span></button>';
     }).join('');
     return '' +
@@ -461,6 +368,17 @@
         '<h2>ألعاب تانية</h2>' +
         '<div class="cards">' + others + '</div>' +
         '<p class="foot">لغز واحد كل يوم. من غير تسجيل ولا إعلانات.</p>' +
+        '<div class="sheet" id="levelsheet" hidden>' +
+          '<p class="sheet-title">وورد 500: اختار المستوى</p>' +
+          ['easy', 'mid', 'hard'].map(function (lv) {
+            return '<button class="lvlrow" data-act="level" data-level="' + lv + '">' +
+              '<i class="dot ' + LEVELS[lv].dot + '"></i>' +
+              '<b>' + LEVELS[lv].name + '</b>' +
+              '<span>' + LEVELS[lv].note + '</span>' +
+            '</button>';
+          }).join('') +
+          '<button class="lvlrow cancel" data-act="closelevel">إلغاء</button>' +
+        '</div>' +
       '</main>';
   }
 
@@ -525,15 +443,6 @@
       var c3 = last ? last.filter(function (x) { return x === 'absent'; }).length : 0;
       counts = '<div class="counts"><b class="g">' + c1 + '</b><b class="y">' + c2 + '</b><b class="o">' + c3 + '</b></div>';
     }
-    var extra = '';
-    if (!state.done) {
-      if (cfg.avoid) {
-        var rem = dontRemaining();
-        if (rem !== null) extra += '<p class="left">فاضل ' + rem + ' كلمة ممكنة</p>';
-        extra += '<button class="ghost small" data-act="undo">تراجع (' + state.undos + ')</button>';
-      }
-      if (cfg.counts) extra += '<button class="ghost small" data-act="hint">تلميح</button>';
-    }
     var result = '';
     if (showDone) {
       result = '<div class="result">' +
@@ -546,12 +455,11 @@
       '</div>';
     }
     return '' +
-      '<header class="bar"><button class="iconbtn" data-act="home">رجوع</button><span class="mode">' + cfg.title + ((state.variant && cfg.variants && cfg.variants[state.variant]) ? ' · ' + cfg.variants[state.variant].name : '') + '</span>' + settingsHTML(true) + '</header>' +
+      '<header class="bar"><button class="iconbtn" data-act="home">رجوع</button><span class="mode">' + cfg.title + (state.level && LEVELS[state.level] ? ' · ' + LEVELS[state.level].name : '') + '</span>' + settingsHTML(true) + '</header>' +
       '<main class="play' + (cfg.boards > 1 ? ' multi' : '') + '" data-boards="' + cfg.boards + '">' +
         '<p class="hint">' + (showDone ? '' : 'محاولة ' + (state.guesses.length + 1) + ' من ' + cfg.tries) + '</p>' +
         '<div class="boards">' + boards + '</div>' +
         counts +
-        extra +
         '<p class="flash">' + (showDone || state.anim ? '' : esc(state.message)) + '</p>' +
         '<div class="kb">' + kb + '</div>' +
         '<button class="enter" data-act="key" data-k="إدخال">إدخال</button>' +
@@ -644,7 +552,8 @@
     if (!el) {
       var p = document.getElementById('panel');
       if (p) p.hidden = true;
-      closeSheet();
+      var ls = document.getElementById('levelsheet');
+      if (ls) ls.hidden = true;
       return;
     }
     var act = el.getAttribute('data-act');
@@ -657,31 +566,25 @@
     }
     if (act === 'mode') {
       var m = el.getAttribute('data-mode');
-      if (MODES[m] && MODES[m].variants) { openSheet(m); return; }
-      closeSheet();
+      if (m === 'word500') {
+        var sh = document.getElementById('levelsheet');
+        if (sh) sh.hidden = false;
+        return;
+      }
       startMode(m);
       return;
     }
-    if (act === 'pick') {
-      var pm = el.getAttribute('data-mode'), pk = el.getAttribute('data-key');
-      closeSheet();
-      startMode(pm, pk);
+    if (act === 'level') {
+      var sh2 = document.getElementById('levelsheet');
+      if (sh2) sh2.hidden = true;
+      startMode('word500', el.getAttribute('data-level'));
       return;
     }
-    if (act === 'closesheet') { closeSheet(); return; }
-    if (act === 'toggle-hard') {
-      prefs.hard = !prefs.hard;
-      savePrefs(); render();
-      document.getElementById('panel').hidden = false;
+    if (act === 'closelevel') {
+      var sh3 = document.getElementById('levelsheet');
+      if (sh3) sh3.hidden = true;
       return;
     }
-    if (act === 'hint') {
-      var h = word500Hint();
-      state.message = h ? 'كلمة تنفع: ' + h : 'مش لاقي كلمة';
-      render();
-      return;
-    }
-    if (act === 'undo') { undo(); return; }
     if (act === 'key') { typeKey(el.getAttribute('data-k')); return; }
     if (act === 'copy') { copyShare(); return; }
     if (act === 'again') { newEndlessWord(); return; }
