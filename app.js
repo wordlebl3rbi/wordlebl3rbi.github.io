@@ -39,6 +39,39 @@
     return out;
   }
 
+  var HARD = { '\u0621': 1, '\u0630': 1, '\u0638': 1, '\u063A': 1, '\u062E': 1, '\u062B': 1, '\u0635': 1, '\u0636': 1, '\u0637': 1, '\u0642': 1 };
+  var LEVELS = {
+    easy: { name: 'سهل', dot: 'g', note: 'مفيش حروف صعبة ومفيش حروف مكررة' },
+    mid: { name: 'متوسط', dot: 'y', note: 'مفيش حروف مكررة' },
+    hard: { name: 'صعب', dot: 'o', note: 'أي كلمة، بأي حروف' }
+  };
+  var POOLS = null;
+  function pools() {
+    if (POOLS) return POOLS;
+    var easy = [], mid = [], hard = [];
+    for (var i = 0; i < N; i++) {
+      var w = FOLDED[i];
+      if (w.length !== 5) continue;
+      hard.push(i);
+      var seen = {}, rep = false, hd = false, c, ch;
+      for (c = 0; c < 5; c++) {
+        ch = w.charAt(c);
+        if (seen[ch]) rep = true;
+        seen[ch] = 1;
+        if (HARD[ch]) hd = true;
+      }
+      if (!rep) mid.push(i);
+      if (!rep && !hd) easy.push(i);
+    }
+    POOLS = { easy: easy, mid: mid, hard: hard };
+    return POOLS;
+  }
+  function poolPick(level) {
+    var p = pools()[level] || pools().hard;
+    var s = (Math.imul(puzzleNo() * 97 + 5 * 7919, 1664525) + 1013904223) >>> 0;
+    return p[s % p.length];
+  }
+
   var MODES = {
     classic: { title: 'كلمة اليوم', boards: 1, tries: 6, salt: 0 },
     endless: { title: 'لا نهائي', boards: 1, tries: 6, salt: 1 },
@@ -73,7 +106,7 @@
   }
   function saveProgress() {
     if (!state || state.mode === 'endless') return;
-    try { localStorage.setItem(storeKey(state.mode), JSON.stringify({ guesses: state.guesses, answers: state.answers })); } catch (e) {}
+    try { localStorage.setItem(storeKey(state.mode), JSON.stringify({ guesses: state.guesses, answers: state.answers, level: state.level || null })); } catch (e) {}
   }
 
   function score(guess, answer) {
@@ -91,11 +124,18 @@
     return res;
   }
 
-  function startMode(mode) {
+  function startMode(mode, level) {
     var cfg = MODES[mode];
     var prev = loadProgress(mode);
     var answers, guesses = [];
-    if (prev && prev.answers && prev.answers.length === cfg.boards) {
+    if (mode === 'word500') {
+      level = level || (prev && prev.level) || 'mid';
+      if (prev && prev.level === level && prev.answers && prev.answers.length === cfg.boards) {
+        answers = prev.answers; guesses = prev.guesses || [];
+      } else {
+        answers = [poolPick(level)];
+      }
+    } else if (prev && prev.answers && prev.answers.length === cfg.boards) {
       answers = prev.answers; guesses = prev.guesses || [];
     } else if (mode === 'classic') {
       answers = [classicIndex()];
@@ -105,7 +145,7 @@
       answers = seeded(puzzleNo() * 97 + cfg.salt * 7919, cfg.boards, [classicIndex()]);
     }
     state = {
-      mode: mode, cfg: cfg, answers: answers, guesses: guesses,
+      mode: mode, cfg: cfg, answers: answers, guesses: guesses, level: level || null,
       current: '', done: false, won: false, message: ''
     };
     replay();
@@ -276,7 +316,7 @@
       return '<i class="mark ' + c + '"></i>';
     }).join('');
     var others = ['dordle', 'quordle', 'octordle', 'word500', 'dont'].map(function (m) {
-      var d = { dordle: 'كلمتين في نفس الوقت، 7 محاولات', quordle: '4 كلمات في نفس الوقت، 9 محاولات', octordle: '8 كلمات في نفس الوقت، 13 محاولة', word500: '8 محاولات، والألوان بتعدّ الحروف بس', dont: '6 محاولات، والمطلوب إنك متوصلش للكلمة' }[m];
+      var d = { dordle: 'كلمتين في نفس الوقت، 7 محاولات', quordle: '4 كلمات في نفس الوقت، 9 محاولات', octordle: '8 كلمات في نفس الوقت، 13 محاولة', word500: '8 محاولات، والألوان بتعدّ الحروف بس، و3 مستويات', dont: '6 محاولات، والمطلوب إنك متوصلش للكلمة' }[m];
       return '<button class="card" data-act="mode" data-mode="' + m + '"><b>' + MODES[m].title + '</b><span>' + d + '</span></button>';
     }).join('');
     return '' +
@@ -292,6 +332,17 @@
         '<h2>ألعاب تانية</h2>' +
         '<div class="cards">' + others + '</div>' +
         '<p class="foot">لغز واحد كل يوم. من غير تسجيل ولا إعلانات.</p>' +
+        '<div class="sheet" id="levelsheet" hidden>' +
+          '<p class="sheet-title">وورد 500: اختار المستوى</p>' +
+          ['easy', 'mid', 'hard'].map(function (lv) {
+            return '<button class="lvlrow" data-act="level" data-level="' + lv + '">' +
+              '<i class="dot ' + LEVELS[lv].dot + '"></i>' +
+              '<b>' + LEVELS[lv].name + '</b>' +
+              '<span>' + LEVELS[lv].note + '</span>' +
+            '</button>';
+          }).join('') +
+          '<button class="lvlrow cancel" data-act="closelevel">إلغاء</button>' +
+        '</div>' +
       '</main>';
   }
 
@@ -364,7 +415,7 @@
       '</div>';
     }
     return '' +
-      '<header class="bar"><button class="iconbtn" data-act="home">رجوع</button><span class="mode">' + cfg.title + '</span>' + settingsHTML(true) + '</header>' +
+      '<header class="bar"><button class="iconbtn" data-act="home">رجوع</button><span class="mode">' + cfg.title + (state.level && LEVELS[state.level] ? ' · ' + LEVELS[state.level].name : '') + '</span>' + settingsHTML(true) + '</header>' +
       '<main class="play' + (cfg.boards > 1 ? ' multi' : '') + '" data-boards="' + cfg.boards + '">' +
         '<p class="hint">' + (showDone ? '' : 'محاولة ' + (state.guesses.length + 1) + ' من ' + cfg.tries) + '</p>' +
         '<div class="boards">' + boards + '</div>' +
@@ -414,6 +465,8 @@
     if (!el) {
       var p = document.getElementById('panel');
       if (p) p.hidden = true;
+      var ls = document.getElementById('levelsheet');
+      if (ls) ls.hidden = true;
       return;
     }
     var act = el.getAttribute('data-act');
@@ -423,7 +476,27 @@
       if (soundOn) stopSound(); else startSound();
       savePrefs(); render(); document.getElementById('panel').hidden = false; return;
     }
-    if (act === 'mode') { startMode(el.getAttribute('data-mode')); return; }
+    if (act === 'mode') {
+      var m = el.getAttribute('data-mode');
+      if (m === 'word500') {
+        var sh = document.getElementById('levelsheet');
+        if (sh) sh.hidden = false;
+        return;
+      }
+      startMode(m);
+      return;
+    }
+    if (act === 'level') {
+      var sh2 = document.getElementById('levelsheet');
+      if (sh2) sh2.hidden = true;
+      startMode('word500', el.getAttribute('data-level'));
+      return;
+    }
+    if (act === 'closelevel') {
+      var sh3 = document.getElementById('levelsheet');
+      if (sh3) sh3.hidden = true;
+      return;
+    }
     if (act === 'key') { typeKey(el.getAttribute('data-k')); return; }
     if (act === 'copy') { copyShare(); return; }
     if (act === 'again') { newEndlessWord(); return; }
