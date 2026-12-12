@@ -145,6 +145,7 @@
     var best = null, rank = { absent: 1, present: 2, correct: 3 };
     var f = fold(ch);
     state.guesses.forEach(function (g, gi) {
+      if (state.anim && gi === state.anim.row) return;
       var gs = fold(g).split('');
       var per = state.results[gi];
       gs.forEach(function (c, ci) {
@@ -179,11 +180,12 @@
         state.message = state.won ? 'عاش! جبتها في ' + state.guesses.length : 'خسرت، دي كانت الكلمة';
       }
     }
+    state.anim = { row: state.guesses.length - 1 };
     render();
   }
 
   function typeKey(k) {
-    if (state.done) return;
+    if (state.done || state.anim) return;
     if (k === '⌫') { state.current = state.current.slice(0, -1); }
     else if (k === 'إدخال') { submit(); return; }
     else {
@@ -319,7 +321,8 @@
       for (var c = 0; c < 5; c++) {
         var ch = g ? g[c] : (cur ? cur[c] : '');
         var st = per ? per[c] : '';
-        cells += '<i class="cell ' + st + '">' + esc(ch || '') + '</i>';
+        var anim = state.anim && state.anim.row === r;
+        cells += '<i class="cell ' + (anim ? '' : st) + '"' + (anim ? ' data-i="' + c + '" data-st="' + st + '"' : '') + '>' + esc(ch || '') + '</i>';
       }
       out += '<div class="row5">' + cells + '</div>';
     });
@@ -329,6 +332,7 @@
 
   function gameHTML() {
     var cfg = state.cfg;
+    var showDone = state.done && !state.anim;
     var boards = '';
     for (var i = 0; i < cfg.boards; i++) boards += boardHTML(i);
     var kb = KB.map(function (row) {
@@ -349,7 +353,7 @@
       counts = '<div class="counts"><b class="g">' + c1 + '</b><b class="y">' + c2 + '</b><b class="o">' + c3 + '</b></div>';
     }
     var result = '';
-    if (state.done) {
+    if (showDone) {
       result = '<div class="result">' +
         '<p class="msg">' + esc(state.message) + '</p>' +
         '<p class="ans">الكلمة كانت ' + state.answers.map(function (a) { return ANSWERS[a]; }).join(' / ') + '</p>' +
@@ -362,10 +366,10 @@
     return '' +
       '<header class="bar"><button class="iconbtn" data-act="home">رجوع</button><span class="mode">' + cfg.title + '</span>' + settingsHTML(true) + '</header>' +
       '<main class="play' + (cfg.boards > 1 ? ' multi' : '') + '" data-boards="' + cfg.boards + '">' +
-        '<p class="hint">' + (state.done ? '' : 'محاولة ' + (state.guesses.length + 1) + ' من ' + cfg.tries) + '</p>' +
+        '<p class="hint">' + (showDone ? '' : 'محاولة ' + (state.guesses.length + 1) + ' من ' + cfg.tries) + '</p>' +
         '<div class="boards">' + boards + '</div>' +
         counts +
-        '<p class="flash">' + (state.done ? '' : esc(state.message)) + '</p>' +
+        '<p class="flash">' + (showDone ? '' : esc(state.message)) + '</p>' +
         '<div class="kb">' + kb + '</div>' +
         '<button class="enter" data-act="key" data-k="إدخال">إدخال</button>' +
         result +
@@ -375,6 +379,34 @@
   function render() {
     document.body.classList.toggle('dark', !!prefs.dark);
     app.innerHTML = state ? gameHTML() : startHTML();
+    if (state && state.anim) runFlip();
+  }
+
+  function runFlip() {
+    var cells = app.querySelectorAll('.cell[data-i]');
+    if (!cells.length) { finishFlip(); return; }
+    var step = 150;
+    for (var i = 0; i < 5; i++) {
+      (function (i) {
+        setTimeout(function () {
+          if (!state || !state.anim) return;
+          var list = app.querySelectorAll('.cell[data-i="' + i + '"]');
+          for (var k = 0; k < list.length; k++) {
+            var el = list[k];
+            el.classList.add('flip');
+            var st = el.getAttribute('data-st');
+            if (st) el.classList.add(st);
+          }
+        }, i * step);
+      })(i);
+    }
+    setTimeout(finishFlip, 4 * step + 620);
+  }
+
+  function finishFlip() {
+    if (!state || !state.anim) return;
+    state.anim = null;
+    render();
   }
 
   document.addEventListener('click', function (ev) {
