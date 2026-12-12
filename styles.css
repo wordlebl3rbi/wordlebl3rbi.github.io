@@ -138,3 +138,7 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 .bottombar{display:flex;gap:8px;align-items:center;margin-top:8px}
 .bottombar .enter{flex:1}
 .hintbtn{width:56px;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:1.2rem}
+
+.howline{color:var(--muted);font-size:.85rem;margin:8px 4px 4px;text-align:right}
+.nextpuzzle{color:var(--muted);font-size:.85rem;margin:6px 0 10px}
+.sheet .row5{margin:4px auto;justify-content:center}
