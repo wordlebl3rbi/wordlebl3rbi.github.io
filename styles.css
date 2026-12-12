@@ -142,3 +142,6 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 .howline{color:var(--muted);font-size:.85rem;margin:8px 4px 4px;text-align:right}
 .nextpuzzle{color:var(--muted);font-size:.85rem;margin:6px 0 10px}
 .sheet .row5{margin:4px auto;justify-content:center}
+
+.cell.markable{cursor:pointer;user-select:none}
+.cell.markable:active{transform:scale(.96)}
