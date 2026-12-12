@@ -112,3 +112,5 @@ h1.brand{font-family:"Helvetica Neue",Arial,sans-serif;font-size:3rem;line-heigh
 body.intro #app{opacity:0}
 body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 @media (prefers-reduced-motion: reduce){.splash-inner{transition:none}body.revealed #app{transition:none}}
+
+.counts{direction:ltr;justify-content:center}
