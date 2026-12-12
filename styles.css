@@ -130,3 +130,7 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 .barrow span{width:14px;text-align:right}
 .barrow i{display:block;height:12px;background:var(--g);border-radius:3px;min-width:4px}
 .barrow b{font-weight:600;color:var(--ink)}
+
+.w5row{display:flex;align-items:center;justify-content:center;gap:8px}
+.w5row .rowcounts{margin:0;flex-direction:column}
+.w5row .rowcounts b{min-width:26px;font-size:.72rem;padding:1px 5px}
