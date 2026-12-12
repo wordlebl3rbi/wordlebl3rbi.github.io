@@ -1,0 +1,415 @@
+(function () {
+  'use strict';
+
+  var ANSWERS = (window.KALIMA_WORDS || []).slice();
+  var N = ANSWERS.length;
+  var DAY0 = 20453;
+
+  function fold(s) {
+    return String(s || '')
+      .replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/[\u0649\u0626]/g, '\u064A')
+      .replace(/\u0624/g, '\u0648')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/[^\u0621-\u064A]/g, '');
+  }
+  var FOLDED = ANSWERS.map(fold);
+  var ALLOWED = null;
+  try { ALLOWED = new Set(window.KALIMA_ALLOWED || []); } catch (e) { ALLOWED = null; }
+
+  function dayNumber() {
+    var d = new Date();
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  }
+  function puzzleNo() { return dayNumber() - DAY0; }
+  function classicIndex() { return (((puzzleNo() - 1) % N) + N) % N; }
+
+  function seeded(seed, count, exclude) {
+    var s = (seed >>> 0) || 1, out = [], used = {};
+    (exclude || []).forEach(function (i) { used[i] = 1; });
+    var guard = 0;
+    while (out.length < count && guard < 50000) {
+      guard++;
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      var i = s % N;
+      if (used[i]) continue;
+      used[i] = 1; out.push(i);
+    }
+    return out;
+  }
+
+  var MODES = {
+    classic: { title: 'كلمة اليوم', boards: 1, tries: 6, salt: 0 },
+    endless: { title: 'لا نهائي', boards: 1, tries: 6, salt: 1 },
+    dordle: { title: 'دوردل', boards: 2, tries: 7, salt: 2 },
+    quordle: { title: 'كووردل', boards: 4, tries: 9, salt: 3 },
+    octordle: { title: 'أوكتوردل', boards: 8, tries: 13, salt: 4 },
+    word500: { title: 'وورد 500', boards: 1, tries: 8, salt: 5, counts: true },
+    dont: { title: 'دونت ووردل', boards: 1, tries: 6, salt: 6, avoid: true }
+  };
+
+  var KB = [
+    ['ض', 'ص', 'ث', 'ق', 'ف', 'غ', 'ع', 'ه', 'خ', 'ح', 'ج', 'د'],
+    ['ش', 'س', 'ي', 'ب', 'ل', 'ا', 'ت', 'ن', 'م', 'ك', 'ط'],
+    ['ذ', 'ئ', 'ء', 'ؤ', 'ر', 'لا', 'ى', 'ة', 'و', 'ز', 'ظ', '⌫']
+  ];
+
+  var state = null;
+  var prefs = loadPrefs();
+
+  function loadPrefs() {
+    try {
+      return JSON.parse(localStorage.getItem('kalima:prefs') || '{}');
+    } catch (e) { return {}; }
+  }
+  function savePrefs() {
+    try { localStorage.setItem('kalima:prefs', JSON.stringify(prefs)); } catch (e) {}
+  }
+  function storeKey(mode) { return 'kalima:' + mode + ':' + puzzleNo(); }
+  function loadProgress(mode) {
+    if (mode === 'endless') return null;
+    try { return JSON.parse(localStorage.getItem(storeKey(mode)) || 'null'); } catch (e) { return null; }
+  }
+  function saveProgress() {
+    if (!state || state.mode === 'endless') return;
+    try { localStorage.setItem(storeKey(state.mode), JSON.stringify({ guesses: state.guesses, answers: state.answers })); } catch (e) {}
+  }
+
+  function score(guess, answer) {
+    var g = fold(guess).split(''), a = fold(answer).split('');
+    var res = [null, null, null, null, null], left = {}, i;
+    for (i = 0; i < 5; i++) {
+      if (g[i] === a[i]) res[i] = 'correct';
+      else left[a[i]] = (left[a[i]] || 0) + 1;
+    }
+    for (i = 0; i < 5; i++) {
+      if (res[i] === 'correct') continue;
+      if (left[g[i]] > 0) { res[i] = 'present'; left[g[i]]--; }
+      else res[i] = 'absent';
+    }
+    return res;
+  }
+
+  function startMode(mode) {
+    var cfg = MODES[mode];
+    var prev = loadProgress(mode);
+    var answers, guesses = [];
+    if (prev && prev.answers && prev.answers.length === cfg.boards) {
+      answers = prev.answers; guesses = prev.guesses || [];
+    } else if (mode === 'classic') {
+      answers = [classicIndex()];
+    } else if (mode === 'endless') {
+      answers = [Math.floor(Math.random() * N)];
+    } else {
+      answers = seeded(puzzleNo() * 97 + cfg.salt * 7919, cfg.boards, [classicIndex()]);
+    }
+    state = {
+      mode: mode, cfg: cfg, answers: answers, guesses: guesses,
+      current: '', done: false, won: false, message: ''
+    };
+    replay();
+    render();
+  }
+
+  function replay() {
+    var cfg = state.cfg;
+    state.results = state.guesses.map(function (g) {
+      return state.answers.map(function (ai) { return score(g, ANSWERS[ai]); });
+    });
+    state.solved = state.answers.map(function (ai) {
+      return state.guesses.some(function (g) { return fold(g) === FOLDED[ai]; });
+    });
+    var allSolved = state.solved.every(Boolean);
+    if (cfg.avoid) {
+      var hit = state.guesses.some(function (g) { return fold(g) === FOLDED[state.answers[0]]; });
+      state.done = hit || state.guesses.length >= cfg.tries;
+      state.won = !hit;
+    } else {
+      state.done = allSolved || state.guesses.length >= cfg.tries;
+      state.won = allSolved;
+    }
+  }
+
+  function newEndlessWord() {
+    var i = Math.floor(Math.random() * N);
+    state.answers = [i];
+    state.guesses = [];
+    state.current = '';
+    state.done = false; state.won = false; state.message = '';
+    replay();
+    render();
+  }
+
+  function keyColor(ch) {
+    var best = null, rank = { absent: 1, present: 2, correct: 3 };
+    var f = fold(ch);
+    state.guesses.forEach(function (g, gi) {
+      var gs = fold(g).split('');
+      var per = state.results[gi];
+      gs.forEach(function (c, ci) {
+        if (c !== f) return;
+        state.answers.forEach(function (a, bi) {
+          var st = per[bi][ci];
+          if (!best || rank[st] > rank[best]) best = st;
+        });
+      });
+    });
+    return best;
+  }
+
+  function submit() {
+    var g = state.current;
+    if (fold(g).length !== 5) { state.message = 'الحروف ناقصة'; render(); return; }
+    if (ALLOWED && ALLOWED.size > 100 && !ALLOWED.has(fold(g))) {
+      state.message = 'الكلمة دي مش في القاموس'; render(); return;
+    }
+    if (state.guesses.some(function (x) { return fold(x) === fold(g); })) {
+      state.message = 'جربت الكلمة دي قبل كده'; render(); return;
+    }
+    state.guesses.push(g);
+    state.current = '';
+    state.message = '';
+    replay();
+    saveProgress();
+    if (state.done) {
+      if (state.cfg.avoid) {
+        state.message = state.won ? 'عاش! عديت الست محاولات من غير ما تقع فيها' : 'خسرت، دي كانت الكلمة';
+      } else {
+        state.message = state.won ? 'عاش! جبتها في ' + state.guesses.length : 'خسرت، دي كانت الكلمة';
+      }
+    }
+    render();
+  }
+
+  function typeKey(k) {
+    if (state.done) return;
+    if (k === '⌫') { state.current = state.current.slice(0, -1); }
+    else if (k === 'إدخال') { submit(); return; }
+    else {
+      var add = k === 'لا' ? ['ل', 'ا'] : [k];
+      var cur = state.current.split('');
+      add.forEach(function (c) { if (cur.length < 5) cur.push(c); });
+      state.current = cur.join('');
+    }
+    state.message = '';
+    render();
+  }
+
+  function shareText() {
+    var lines = [];
+    var score = state.guesses.length + '/' + state.cfg.tries;
+    lines.push(state.cfg.title + ' \u2014 \u0644\u063a\u0632 ' + puzzleNo() + ' \u2014 ' + score);
+    state.results.forEach(function (per) {
+      per.forEach(function (row) {
+        var line = '';
+        row.forEach(function (st) {
+          line += st === 'correct' ? '\uD83D\uDFE9' : st === 'present' ? '\uD83D\uDFE8' : '\u2B1B';
+        });
+        lines.push(line);
+      });
+    });
+    return lines.join('\n');
+  }
+
+  function copyShare() {
+    var t = shareText();
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () {
+      state.message = 'اتنقلت'; render();
+    }, function () { window.prompt('انسخ النتيجة', t); });
+    else window.prompt('انسخ النتيجة', t);
+  }
+
+  // ---------- sound ----------
+  var audio = null, soundTimer = null, soundOn = false;
+  var NOTES = [261.63, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66, 261.63];
+  function startSound() {
+    if (soundOn) return;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    audio = new Ctx();
+    soundOn = true;
+    var i = 0;
+    function tick() {
+      if (!soundOn || !audio) return;
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'sine';
+      o.frequency.value = NOTES[i % NOTES.length];
+      g.gain.value = 0;
+      o.connect(g); g.connect(audio.destination);
+      var t = audio.currentTime;
+      g.gain.linearRampToValueAtTime(0.05, t + 0.4);
+      g.gain.linearRampToValueAtTime(0, t + 1.2);
+      o.start(t); o.stop(t + 1.3);
+      i++;
+    }
+    tick();
+    soundTimer = setInterval(tick, 1250);
+  }
+  function stopSound() {
+    soundOn = false;
+    if (soundTimer) { clearInterval(soundTimer); soundTimer = null; }
+    if (audio) { try { audio.close(); } catch (e) {} audio = null; }
+  }
+
+  // ---------- render ----------
+  var app = document.getElementById('app');
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+  function settingsHTML(inline) {
+    var dark = prefs.dark ? 'غامق' : 'فاتح';
+    return '' +
+      '<div class="settings' + (inline ? ' inline' : '') + '">' +
+        '<button class="iconbtn" data-act="settings">إعدادات</button>' +
+        '<div class="panel" id="panel" hidden>' +
+          '<button class="row" data-act="toggle-dark"><span>الوضع</span><b>' + dark + '</b></button>' +
+          '<button class="row" data-act="toggle-sound"><span>الصوت</span><b>' + (soundOn ? 'مفتوح' : 'مقفول') + '</b></button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function startHTML() {
+    var tiles = ['o', 'g', 'y', 'o', 'g', 'o'].map(function (c) {
+      return '<i class="mark ' + c + '"></i>';
+    }).join('');
+    var others = ['dordle', 'quordle', 'octordle', 'word500', 'dont'].map(function (m) {
+      var d = { dordle: 'كلمتين في نفس الوقت، 7 محاولات', quordle: '4 كلمات في نفس الوقت، 9 محاولات', octordle: '8 كلمات في نفس الوقت، 13 محاولة', word500: '8 محاولات، والألوان بتعدّ الحروف بس', dont: '6 محاولات، والمطلوب إنك متوصلش للكلمة' }[m];
+      return '<button class="card" data-act="mode" data-mode="' + m + '"><b>' + MODES[m].title + '</b><span>' + d + '</span></button>';
+    }).join('');
+    return '' +
+      settingsHTML() +
+      '<main class="start">' +
+        '<div class="markwrap">' + tiles + '</div>' +
+        '<h1>كلمة اليوم</h1>' +
+        '<p class="lead">ست محاولات تخمّن فيها كلمة من خمس حروف</p>' +
+        '<button class="primary" data-act="mode" data-mode="classic">العب</button>' +
+        '<button class="ghost" data-act="mode" data-mode="endless">لا نهائي</button>' +
+        '<p class="puzzle">لغز رقم ' + puzzleNo() + '</p>' +
+        '<div class="legend"><span><i class="mark g"></i> الحرف في مكانه</span><span><i class="mark y"></i> في الكلمة، مكان تاني</span><span><i class="mark o"></i> مش في الكلمة</span></div>' +
+        '<h2>ألعاب تانية</h2>' +
+        '<div class="cards">' + others + '</div>' +
+        '<p class="foot">لغز واحد كل يوم. من غير تسجيل ولا إعلانات.</p>' +
+      '</main>';
+  }
+
+  function windowRows(cfg) {
+    var rows = [];
+    var total = cfg.tries;
+    var win = cfg.boards > 4 ? 4 : (cfg.boards > 1 ? total : total);
+    var cur = state.guesses.length;
+    var start = 0;
+    if (total > win) {
+      start = Math.max(0, Math.min(total - win, cur - 1));
+    }
+    for (var r = start; r < start + win; r++) rows.push(r);
+    return rows;
+  }
+
+  function boardHTML(bi) {
+    var cfg = state.cfg;
+    var rows = windowRows(cfg);
+    var out = '<div class="board" data-b="' + bi + '">';
+    if (cfg.boards > 4) out += '<span class="bnum">' + (bi + 1) + '</span>';
+    rows.forEach(function (r) {
+      var g = state.guesses[r];
+      var per = state.results[r] ? state.results[r][bi] : null;
+      var cur = (r === state.guesses.length && !state.done) ? state.current : '';
+      var cells = '';
+      for (var c = 0; c < 5; c++) {
+        var ch = g ? g[c] : (cur ? cur[c] : '');
+        var st = per ? per[c] : '';
+        cells += '<i class="cell ' + st + '">' + esc(ch || '') + '</i>';
+      }
+      out += '<div class="row5">' + cells + '</div>';
+    });
+    out += '</div>';
+    return out;
+  }
+
+  function gameHTML() {
+    var cfg = state.cfg;
+    var boards = '';
+    for (var i = 0; i < cfg.boards; i++) boards += boardHTML(i);
+    var kb = KB.map(function (row) {
+      return '<div class="krow">' + row.map(function (k) {
+        var cls = 'key';
+        if (k === '⌫') cls += ' wide';
+        var col = (k.length === 1 && k !== '⌫') ? keyColor(k) : null;
+        if (col && !cfg.counts) cls += ' ' + col;
+        return '<button class="' + cls + '" data-act="key" data-k="' + esc(k) + '">' + esc(k) + '</button>';
+      }).join('') + '</div>';
+    }).join('');
+    var counts = '';
+    if (cfg.counts && state.results.length) {
+      var last = state.results[state.results.length - 1][0];
+      var c1 = last.filter(function (x) { return x === 'correct'; }).length;
+      var c2 = last.filter(function (x) { return x === 'present'; }).length;
+      var c3 = last.filter(function (x) { return x === 'absent'; }).length;
+      counts = '<div class="counts"><b class="g">' + c1 + '</b><b class="y">' + c2 + '</b><b class="o">' + c3 + '</b></div>';
+    }
+    var result = '';
+    if (state.done) {
+      result = '<div class="result">' +
+        '<p class="msg">' + esc(state.message) + '</p>' +
+        '<p class="ans">الكلمة كانت ' + state.answers.map(function (a) { return ANSWERS[a]; }).join(' / ') + '</p>' +
+        '<pre class="grid">' + esc(shareText()) + '</pre>' +
+        '<button class="primary" data-act="copy">انسخ النتيجة</button>' +
+        (state.mode === 'endless' ? '<button class="ghost" data-act="again">كلمة جديدة</button>' : '') +
+        '<button class="ghost" data-act="home">رجوع</button>' +
+      '</div>';
+    }
+    return '' +
+      '<header class="bar"><button class="iconbtn" data-act="home">رجوع</button><span class="mode">' + cfg.title + '</span>' + settingsHTML(true) + '</header>' +
+      '<main class="play' + (cfg.boards > 1 ? ' multi' : '') + '" data-boards="' + cfg.boards + '">' +
+        '<p class="hint">' + (state.done ? '' : 'محاولة ' + (state.guesses.length + 1) + ' من ' + cfg.tries) + '</p>' +
+        '<div class="boards">' + boards + '</div>' +
+        counts +
+        '<p class="flash">' + (state.done ? '' : esc(state.message)) + '</p>' +
+        '<div class="kb">' + kb + '</div>' +
+        '<button class="enter" data-act="key" data-k="إدخال">إدخال</button>' +
+        result +
+      '</main>';
+  }
+
+  function render() {
+    document.body.classList.toggle('dark', !!prefs.dark);
+    app.innerHTML = state ? gameHTML() : startHTML();
+  }
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-act]');
+    if (!el) {
+      var p = document.getElementById('panel');
+      if (p) p.hidden = true;
+      return;
+    }
+    var act = el.getAttribute('data-act');
+    if (act === 'settings') { document.getElementById('panel').hidden = !document.getElementById('panel').hidden; return; }
+    if (act === 'toggle-dark') { prefs.dark = !prefs.dark; savePrefs(); render(); document.getElementById('panel').hidden = false; return; }
+    if (act === 'toggle-sound') {
+      if (soundOn) stopSound(); else startSound();
+      savePrefs(); render(); document.getElementById('panel').hidden = false; return;
+    }
+    if (act === 'mode') { startMode(el.getAttribute('data-mode')); return; }
+    if (act === 'key') { typeKey(el.getAttribute('data-k')); return; }
+    if (act === 'copy') { copyShare(); return; }
+    if (act === 'again') { newEndlessWord(); return; }
+    if (act === 'home') { state = null; render(); return; }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (!state || state.done) return;
+    if (ev.key === 'Backspace') { typeKey('⌫'); ev.preventDefault(); return; }
+    if (ev.key === 'Enter') { typeKey('إدخال'); ev.preventDefault(); return; }
+    if (ev.key.length === 1 && /[\u0621-\u064A]/.test(ev.key)) typeKey(ev.key);
+  });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+
+  render();
+})();
