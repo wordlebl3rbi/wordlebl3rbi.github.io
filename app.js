@@ -586,11 +586,13 @@
         cells += '<i class="cell ' + (anim ? '' : st) + '"' + (anim ? ' data-i="' + c + '" data-st="' + st + '"' : '') + '>' + esc(ch || '') + '</i>';
       }
       var rowHtml = '<div class="row5">' + cells + '</div>';
-      if (cfg.counts && per) {
+      if (cfg.counts) {
         var cc = 0, cp = 0, ca = 0;
-        per.forEach(function (x) { if (x === 'correct') cc++; else if (x === 'present') cp++; else ca++; });
+        if (per) {
+          per.forEach(function (x) { if (x === 'correct') cc++; else if (x === 'present') cp++; else ca++; });
+        }
         rowHtml = '<div class="w5row">' + rowHtml +
-          '<div class="rowcounts"><b class="g">' + cc + '</b><b class="y">' + cp + '</b><b class="o">' + ca + '</b></div>' +
+          '<div class="rowcounts"><b class="g">' + (per ? cc : '') + '</b><b class="y">' + (per ? cp : '') + '</b><b class="o">' + (per ? ca : '') + '</b></div>' +
         '</div>';
       }
       out += rowHtml;
@@ -622,7 +624,7 @@
         if (rem !== null) extra += '<p class="left">فاضل ' + rem + ' كلمة ممكنة</p>';
         extra += '<button class="ghost small" data-act="undo">تراجع (' + state.undos + ')</button>';
       }
-      if (cfg.counts) extra += '<button class="ghost small" data-act="hint">تلميح (لو خدته تخسر الكلمة)</button>';
+      if (cfg.counts) extra += '<p class="left">التلميح بيخسّرك الكلمة</p>';
     }
     var result = '';
     if (showDone) {
@@ -645,7 +647,10 @@
         extra +
         '<p class="flash">' + (showDone || state.anim ? '' : esc(state.message)) + '</p>' +
         '<div class="kb">' + kb + '</div>' +
-        '<button class="enter" data-act="key" data-k="إدخال">إدخال</button>' +
+        '<div class="bottombar">' +
+          (cfg.counts && !state.done ? '<button class="hintbtn" data-act="hint" aria-label="تلميح">💡</button>' : '') +
+          '<button class="enter" data-act="key" data-k="إدخال">إدخال</button>' +
+        '</div>' +
         result +
       '</main>';
   }
