@@ -76,3 +76,5 @@ h2{font-size:1.05rem;margin:8px 0 12px}
 .play[data-boards="8"] .boards{gap:6px 8px}
 .play[data-boards="8"] .hint{margin:2px 0 6px}
 .bnum{font-size:.68rem;color:var(--muted);line-height:1;margin-bottom:1px}
+.tag{color:var(--muted);font-size:.9rem;letter-spacing:.02em;margin:-2px 0 14px}
+h1{font-size:2.5rem;letter-spacing:-.01em}
