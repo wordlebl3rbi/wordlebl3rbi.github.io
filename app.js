@@ -281,7 +281,7 @@
       settingsHTML() +
       '<main class="start">' +
         '<div class="markwrap">' + tiles + '</div>' +
-        '<h1>كلمة</h1>' +
+        '<h1 class="brand">ووردل</h1>' +
         '<p class="tag">ألعاب كلمات كل يوم</p>' +
         '<button class="primary" data-act="mode" data-mode="classic">العب</button>' +
         '<button class="ghost" data-act="mode" data-mode="endless">لا نهائي</button>' +
