@@ -472,14 +472,7 @@
 
   function windowRows(cfg) {
     var rows = [];
-    var total = cfg.tries;
-    var win = cfg.boards > 4 ? 4 : (cfg.boards > 1 ? total : total);
-    var cur = state.guesses.length;
-    var start = 0;
-    if (total > win) {
-      start = Math.max(0, Math.min(total - win, cur - 1));
-    }
-    for (var r = start; r < start + win; r++) rows.push(r);
+    for (var r = 0; r < cfg.tries; r++) rows.push(r);
     return rows;
   }
 
