@@ -52,6 +52,19 @@ h2{font-size:1.05rem;margin:8px 0 12px}
 .cell.correct{background:var(--g);border-color:var(--g);color:#fff}
 .cell.present{background:var(--y);border-color:var(--y);color:#fff}
 .cell.absent{background:var(--o);border-color:var(--o);color:var(--muted)}
+.cell{--fb:var(--tile);--fbd:var(--tile-line);--ffg:var(--ink)}
+.cell.correct{--fb:var(--g);--fbd:var(--g);--ffg:#fff}
+.cell.present{--fb:var(--y);--fbd:var(--y);--ffg:#fff}
+.cell.absent{--fb:var(--o);--fbd:var(--o);--ffg:var(--muted)}
+@keyframes flipin{
+0%{transform:rotateX(0deg);background:var(--tile);border-color:var(--tile-line);color:var(--ink)}
+49%{transform:rotateX(-88deg);background:var(--tile);border-color:var(--tile-line);color:var(--ink)}
+50%{transform:rotateX(88deg);background:var(--fb);border-color:var(--fbd);color:var(--ffg)}
+100%{transform:rotateX(0deg);background:var(--fb);border-color:var(--fbd);color:var(--ffg)}
+}
+.cell.flip{animation:flipin .6s ease both;backface-visibility:hidden}
+@media (prefers-reduced-motion: reduce){.cell.flip{animation-duration:.01s}}
+
 .kb{margin-top:16px;display:flex;flex-direction:column;gap:6px}
 .krow{display:flex;gap:4px;justify-content:center;direction:ltr}
 .key{flex:1 1 0;min-width:0;max-width:40px;height:46px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:1.05rem}
