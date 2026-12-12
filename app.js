@@ -141,7 +141,7 @@
   }
   function saveProgress() {
     if (!state || state.mode === 'endless') return;
-    try { localStorage.setItem(storeKey(state.mode), JSON.stringify({ guesses: state.guesses, answers: state.answers, variant: state.variant || null, undos: state.undos })); } catch (e) {}
+    try { localStorage.setItem(storeKey(state.mode), JSON.stringify({ guesses: state.guesses, answers: state.answers, variant: state.variant || null, undos: state.undos, marks: state.marks || {} })); } catch (e) {}
   }
 
   function score(guess, answer) {
@@ -187,6 +187,7 @@
     state = {
       mode: mode, cfg: cfg, variant: variant, answers: answers, guesses: guesses,
       undos: (prev && resume && typeof prev.undos === 'number') ? prev.undos : 5,
+      marks: (prev && resume && prev.marks) ? prev.marks : {},
       current: '', done: false, won: false, message: ''
     };
     replay();
@@ -613,6 +614,11 @@
         var ch = g ? g[c] : (cur ? cur[c] : '');
         var st = (per && !cfg.counts) ? per[c] : '';
         var anim = state.anim && state.anim.row === r;
+        if (cfg.counts && ch) {
+          var mk = (state.marks && state.marks[r + '-' + c]) || '';
+          cells += '<i class="cell ' + mk + ' markable" data-act="mark" data-r="' + r + '" data-c="' + c + '">' + esc(ch) + '</i>';
+          continue;
+        }
         cells += '<i class="cell ' + (anim ? '' : st) + '"' + (anim ? ' data-i="' + c + '" data-st="' + st + '"' : '') + '>' + esc(ch || '') + '</i>';
       }
       var rowHtml = '<div class="row5">' + cells + '</div>';
@@ -869,6 +875,17 @@
       return;
     }
     if (act === 'keyalt') { closeAlt(); typeKey(el.getAttribute('data-k')); return; }
+    if (act === 'mark') {
+      var mr = el.getAttribute('data-r'), mc = el.getAttribute('data-c');
+      var key = mr + '-' + mc;
+      state.marks = state.marks || {};
+      var order = ['', 'correct', 'present', 'absent'];
+      var at = order.indexOf(state.marks[key] || '');
+      state.marks[key] = order[(at + 1) % order.length];
+      saveProgress();
+      render();
+      return;
+    }
     if (act === 'copy') { copyShare(); return; }
     if (act === 'again') { newEndlessWord(); return; }
     if (act === 'home') { state = null; render(); return; }
