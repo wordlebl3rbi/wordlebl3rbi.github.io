@@ -154,12 +154,19 @@
 
   function replay() {
     var cfg = state.cfg;
-    state.results = state.guesses.map(function (g) {
-      return state.answers.map(function (ai) { return score(g, ANSWERS[ai]); });
+    state.solvedAt = state.answers.map(function (ai) {
+      for (var i = 0; i < state.guesses.length; i++) {
+        if (fold(state.guesses[i]) === FOLDED[ai]) return i + 1;
+      }
+      return Infinity;
     });
-    state.solved = state.answers.map(function (ai) {
-      return state.guesses.some(function (g) { return fold(g) === FOLDED[ai]; });
+    state.results = state.guesses.map(function (g, gi) {
+      return state.answers.map(function (ai, bi) {
+        if (gi >= state.solvedAt[bi]) return null;
+        return score(g, ANSWERS[ai]);
+      });
     });
+    state.solved = state.solvedAt.map(function (n) { return n !== Infinity; });
     var allSolved = state.solved.every(Boolean);
     if (cfg.avoid) {
       var hit = state.guesses.some(function (g) { return fold(g) === FOLDED[state.answers[0]]; });
@@ -199,14 +206,43 @@
     return best;
   }
 
+  function dontViolation(g) {
+    var f = fold(g).split('');
+    var greens = {}, yellows = {}, grays = {}, i, ch;
+    state.guesses.forEach(function (pg, gi) {
+      var per = state.results[gi];
+      if (!per || !per[0]) return;
+      var pf = fold(pg).split('');
+      per[0].forEach(function (st, idx) {
+        var c = pf[idx];
+        if (st === 'correct') greens[idx] = c;
+        else if (st === 'present') yellows[c] = 1;
+        else grays[c] = 1;
+      });
+    });
+    Object.keys(greens).forEach(function (idx) { delete grays[greens[idx]]; delete yellows[greens[idx]]; });
+    Object.keys(yellows).forEach(function (c) { delete grays[c]; });
+    for (ch in grays) {
+      if (f.indexOf(ch) !== -1) return 'الحرف «' + ch + '» مش موجود في الكلمة';
+    }
+    for (i in greens) {
+      if (f[+i] !== greens[i]) return 'لازم تحط «' + greens[i] + '» في نفس المكان';
+    }
+    for (ch in yellows) {
+      if (f.indexOf(ch) === -1) return 'الحرف «' + ch + '» لازم يكون في الكلمة';
+    }
+    return null;
+  }
+
   function submit() {
     var g = state.current;
     if (fold(g).length !== 5) { state.message = 'الحروف ناقصة'; render(); return; }
     if (ALLOWED && ALLOWED.size > 100 && !ALLOWED.has(fold(g))) {
       state.message = 'الكلمة دي مش في القاموس'; render(); return;
     }
-    if (state.guesses.some(function (x) { return fold(x) === fold(g); })) {
-      state.message = 'جربت الكلمة دي قبل كده'; render(); return;
+    if (state.cfg.avoid) {
+      var bad = dontViolation(g);
+      if (bad) { state.message = bad; render(); return; }
     }
     state.guesses.push(g);
     state.current = '';
@@ -364,14 +400,15 @@
     var rows = windowRows(cfg);
     var out = '<div class="board" data-b="' + bi + '">';
     if (cfg.boards > 4) out += '<span class="bnum">' + (bi + 1) + '</span>';
+    var used = state.solvedAt ? Math.min(state.solvedAt[bi], state.guesses.length) : state.guesses.length;
     rows.forEach(function (r) {
-      var g = state.guesses[r];
-      var per = state.results[r] ? state.results[r][bi] : null;
-      var cur = (r === state.guesses.length && !state.done) ? state.current : '';
+      var g = r < used ? state.guesses[r] : null;
+      var per = (r < used && state.results[r]) ? state.results[r][bi] : null;
+      var cur = (r === used && !state.done && !state.solved[bi]) ? state.current : '';
       var cells = '';
       for (var c = 0; c < 5; c++) {
         var ch = g ? g[c] : (cur ? cur[c] : '');
-        var st = per ? per[c] : '';
+        var st = (per && !cfg.counts) ? per[c] : '';
         var anim = state.anim && state.anim.row === r;
         cells += '<i class="cell ' + (anim ? '' : st) + '"' + (anim ? ' data-i="' + c + '" data-st="' + st + '"' : '') + '>' + esc(ch || '') + '</i>';
       }
@@ -397,10 +434,13 @@
     }).join('');
     var counts = '';
     if (cfg.counts && state.results.length) {
-      var last = state.results[state.results.length - 1][0];
-      var c1 = last.filter(function (x) { return x === 'correct'; }).length;
-      var c2 = last.filter(function (x) { return x === 'present'; }).length;
-      var c3 = last.filter(function (x) { return x === 'absent'; }).length;
+      var last = null;
+      for (var li = state.results.length - 1; li >= 0; li--) {
+        if (state.results[li] && state.results[li][0]) { last = state.results[li][0]; break; }
+      }
+      var c1 = last ? last.filter(function (x) { return x === 'correct'; }).length : 0;
+      var c2 = last ? last.filter(function (x) { return x === 'present'; }).length : 0;
+      var c3 = last ? last.filter(function (x) { return x === 'absent'; }).length : 0;
       counts = '<div class="counts"><b class="g">' + c1 + '</b><b class="y">' + c2 + '</b><b class="o">' + c3 + '</b></div>';
     }
     var result = '';
