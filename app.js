@@ -14,7 +14,14 @@
       .replace(/\u0629/g, '\u0647')
       .replace(/[^\u0621-\u064A]/g, '');
   }
+  function letters(s) {
+    return String(s || '')
+      .replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, '')
+      .replace(/[^\u0621-\u064A]/g, '')
+      .split('');
+  }
   var FOLDED = ANSWERS.map(fold);
+  var ANSWER_LETTERS = ANSWERS.map(function (w) { return letters(w).join(''); });
   var ALLOWED = null;
   try { ALLOWED = new Set(window.KALIMA_ALLOWED || []); } catch (e) { ALLOWED = null; }
 
@@ -106,7 +113,7 @@
   var KB = [
     ['\u0636', '\u0635', '\u062B', '\u0642', '\u0641', '\u063A', '\u0639', '\u0647', '\u062E', '\u062D', '\u062C', '\u062F'],
     ['\u0634', '\u0633', '\u064A', '\u0628', '\u0644', '\u0627', '\u062A', '\u0646', '\u0645', '\u0643', '\u0637'],
-    ['\u0630', '\u0626', '\u0621', '\u0624', '\u0631', '\u0644\u0627', '\u0649', '\u0629', '\u0648', '\u0632', '\u0638', '\u232B']
+    ['\u0630', '\u0623', '\u0625', '\u0626', '\u0621', '\u0624', '\u0631', '\u0644\u0627', '\u0649', '\u0629', '\u0648', '\u0632', '\u0638', '\u232B']
   ];
 
   var state = null;
@@ -131,7 +138,7 @@
   }
 
   function score(guess, answer) {
-    var g = fold(guess).split(''), a = fold(answer).split('');
+    var g = letters(guess), a = letters(answer);
     var res = [null, null, null, null, null], left = {}, i;
     for (i = 0; i < 5; i++) {
       if (g[i] === a[i]) res[i] = 'correct';
@@ -183,7 +190,7 @@
     var cfg = state.cfg;
     state.solvedAt = state.answers.map(function (ai) {
       for (var i = 0; i < state.guesses.length; i++) {
-        if (fold(state.guesses[i]) === FOLDED[ai]) return i + 1;
+        if (letters(state.guesses[i]).join('') === ANSWER_LETTERS[ai]) return i + 1;
       }
       return Infinity;
     });
@@ -217,10 +224,10 @@
 
   function keyColor(ch) {
     var best = null, rank = { absent: 1, present: 2, correct: 3 };
-    var f = fold(ch);
+    var f = letters(ch).join('');
     state.guesses.forEach(function (g, gi) {
       if (state.anim && gi === state.anim.row) return;
-      var gs = fold(g).split('');
+      var gs = letters(g);
       var per = state.results[gi];
       gs.forEach(function (c, ci) {
         if (c !== f) return;
@@ -238,7 +245,7 @@
     state.guesses.forEach(function (pg, gi) {
       var per = state.results[gi];
       if (!per || !per[0]) return;
-      var pf = fold(pg).split('');
+      var pf = letters(pg);
       per[0].forEach(function (st, idx) {
         var c = pf[idx];
         if (st === 'correct') greens[idx] = c;
@@ -259,13 +266,20 @@
     return null;
   }
 
-  function dontViolation(g) { return breaksClue(fold(g).split(''), dontConstraints()); }
+  function dontViolation(g) { return breaksClue(letters(g), dontConstraints()); }
+
+  function foldChar(c) {
+    return c.replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627').replace(/[\u0649\u0626]/g, '\u064A').replace(/\u0624/g, '\u0648').replace(/\u0629/g, '\u0647');
+  }
 
   function dontRemaining() {
     if (!ALLOWED || !ALLOWED.size) return null;
-    var cons = dontConstraints(), n = 0;
+    var cons = dontConstraints(), fg = {}, fy = {}, fr = {}, n = 0;
+    Object.keys(cons.greens).forEach(function (i) { fg[i] = foldChar(cons.greens[i]); });
+    Object.keys(cons.yellows).forEach(function (c) { fy[foldChar(c)] = 1; });
+    Object.keys(cons.grays).forEach(function (c) { fr[foldChar(c)] = 1; });
     ALLOWED.forEach(function (w) {
-      if (w.length === 5 && !breaksClue(w.split(''), cons)) n++;
+      if (w.length === 5 && !breaksClue(w.split(''), { greens: fg, yellows: fy, grays: fr })) n++;
     });
     return n;
   }
@@ -278,18 +292,20 @@
       if (!per || !per[0]) return;
       var c = 0, p = 0;
       per[0].forEach(function (x) { if (x === 'correct') c++; else if (x === 'present') p++; });
-      prev.push({ g: fold(g), c: c, p: p });
+      prev.push({ g: letters(g).join(''), c: c, p: p });
     });
     var found = null;
-    ALLOWED.forEach(function (w) {
-      if (found || w.length !== 5) return;
-      for (var i = 0; i < prev.length; i++) {
+    for (var ai = 0; ai < ANSWERS.length; ai++) {
+      var w = ANSWER_LETTERS[ai];
+      if (w.length !== 5) continue;
+      var ok = true;
+      for (var i = 0; i < prev.length && ok; i++) {
         var r = score(w, prev[i].g), c = 0, p = 0;
         r.forEach(function (x) { if (x === 'correct') c++; else if (x === 'present') p++; });
-        if (c !== prev[i].c || p !== prev[i].p) return;
+        if (c !== prev[i].c || p !== prev[i].p) ok = false;
       }
-      found = w;
-    });
+      if (ok) { found = ANSWERS[ai]; break; }
+    }
     return found;
   }
 
