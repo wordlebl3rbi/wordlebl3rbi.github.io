@@ -585,12 +585,15 @@
         var anim = state.anim && state.anim.row === r;
         cells += '<i class="cell ' + (anim ? '' : st) + '"' + (anim ? ' data-i="' + c + '" data-st="' + st + '"' : '') + '>' + esc(ch || '') + '</i>';
       }
-      out += '<div class="row5">' + cells + '</div>';
+      var rowHtml = '<div class="row5">' + cells + '</div>';
       if (cfg.counts && per) {
         var cc = 0, cp = 0, ca = 0;
         per.forEach(function (x) { if (x === 'correct') cc++; else if (x === 'present') cp++; else ca++; });
-        out += '<div class="rowcounts"><b class="g">' + cc + '</b><b class="y">' + cp + '</b><b class="o">' + ca + '</b></div>';
+        rowHtml = '<div class="w5row">' + rowHtml +
+          '<div class="rowcounts"><b class="g">' + cc + '</b><b class="y">' + cp + '</b><b class="o">' + ca + '</b></div>' +
+        '</div>';
       }
+      out += rowHtml;
     });
     out += '</div>';
     return out;
