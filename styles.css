@@ -132,5 +132,9 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 .barrow b{font-weight:600;color:var(--ink)}
 
 .w5row{display:flex;align-items:center;justify-content:center;gap:8px}
-.w5row .rowcounts{margin:0;flex-direction:column}
-.w5row .rowcounts b{min-width:26px;font-size:.72rem;padding:1px 5px}
+.w5row .row5{gap:6px}
+.w5row .rowcounts{margin:0;gap:4px}
+.w5row .rowcounts b{min-width:26px;height:52px;display:flex;align-items:center;justify-content:center;font-size:.95rem;border-radius:10px}
+.bottombar{display:flex;gap:8px;align-items:center;margin-top:8px}
+.bottombar .enter{flex:1}
+.hintbtn{width:56px;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:1.2rem}
