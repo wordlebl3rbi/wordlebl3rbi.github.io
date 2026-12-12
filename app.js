@@ -427,6 +427,49 @@
       '</main>';
   }
 
+  function runIntro() {
+    var sp = document.getElementById('splash');
+    if (!sp) { document.body.classList.remove('intro'); return; }
+    var inner = sp.querySelector('.splash-inner');
+    var reduce = false;
+    try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    function finish() {
+      sp.classList.add('gone');
+      setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 450);
+    }
+    function move() {
+      if (sp.getAttribute('data-moved')) return;
+      sp.setAttribute('data-moved', '1');
+      var brand = document.querySelector('.brand');
+      var innerBrand = inner ? inner.querySelector('.brand') : null;
+      if (brand && innerBrand && inner) {
+        var b = brand.getBoundingClientRect();
+        var ib = innerBrand.getBoundingClientRect();
+        var dx = (b.left + b.width / 2) - (ib.left + ib.width / 2);
+        var dy = (b.top + b.height / 2) - (ib.top + ib.height / 2);
+        var sc = ib.height ? (b.height / ib.height) : 1;
+        inner.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')';
+      }
+      document.body.classList.add('revealed');
+      setTimeout(finish, 620);
+    }
+    if (reduce) { document.body.classList.add('revealed'); finish(); return; }
+    setTimeout(move, 1000);
+    sp.addEventListener('click', move);
+    document.addEventListener('touchstart', move, { once: true, passive: true });
+  }
+
+  function firstGestureMusic() {
+    function once() {
+      document.removeEventListener('pointerdown', once, true);
+      document.removeEventListener('keydown', once, true);
+      if (prefs.sound === false) return;
+      if (!soundOn) startSound();
+    }
+    document.addEventListener('pointerdown', once, true);
+    document.addEventListener('keydown', once, true);
+  }
+
   function render() {
     document.body.classList.toggle('dark', !!prefs.dark);
     app.innerHTML = state ? gameHTML() : startHTML();
@@ -460,6 +503,10 @@
     render();
   }
 
+  try { document.body.classList.add('intro'); } catch (e) {}
+  runIntro();
+  firstGestureMusic();
+
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-act]');
     if (!el) {
@@ -473,6 +520,7 @@
     if (act === 'settings') { document.getElementById('panel').hidden = !document.getElementById('panel').hidden; return; }
     if (act === 'toggle-dark') { prefs.dark = !prefs.dark; savePrefs(); render(); document.getElementById('panel').hidden = false; return; }
     if (act === 'toggle-sound') {
+      prefs.sound = !soundOn;
       if (soundOn) stopSound(); else startSound();
       savePrefs(); render(); document.getElementById('panel').hidden = false; return;
     }
