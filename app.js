@@ -199,7 +199,7 @@
   function shareText() {
     var lines = [];
     var score = state.guesses.length + '/' + state.cfg.tries;
-    lines.push(state.cfg.title + ' \u2014 \u0644\u063a\u0632 ' + puzzleNo() + ' \u2014 ' + score);
+    lines.push('\u0643\u0644\u0645\u0629 \u2014 ' + state.cfg.title + ' \u2014 ' + puzzleNo() + ' \u2014 ' + score);
     state.results.forEach(function (per) {
       per.forEach(function (row) {
         var line = '';
@@ -281,8 +281,8 @@
       settingsHTML() +
       '<main class="start">' +
         '<div class="markwrap">' + tiles + '</div>' +
-        '<h1>كلمة اليوم</h1>' +
-        '<p class="lead">ست محاولات تخمّن فيها كلمة من خمس حروف</p>' +
+        '<h1>كلمة</h1>' +
+        '<p class="tag">ألعاب كلمات كل يوم</p>' +
         '<button class="primary" data-act="mode" data-mode="classic">العب</button>' +
         '<button class="ghost" data-act="mode" data-mode="endless">لا نهائي</button>' +
         '<p class="puzzle">لغز رقم ' + puzzleNo() + '</p>' +
