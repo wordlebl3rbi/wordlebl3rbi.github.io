@@ -113,8 +113,15 @@
   var KB = [
     ['\u0636', '\u0635', '\u062B', '\u0642', '\u0641', '\u063A', '\u0639', '\u0647', '\u062E', '\u062D', '\u062C', '\u062F'],
     ['\u0634', '\u0633', '\u064A', '\u0628', '\u0644', '\u0627', '\u062A', '\u0646', '\u0645', '\u0643', '\u0637'],
-    ['\u0630', '\u0623', '\u0625', '\u0626', '\u0621', '\u0624', '\u0631', '\u0644\u0627', '\u0649', '\u0629', '\u0648', '\u0632', '\u0638', '\u232B']
+    ['\u0630', '\u0621', '\u0648', '\u0631', '\u0644\u0627', '\u0632', '\u0638', '\u232B']
   ];
+  var ALTS = {
+    '\u064A': ['\u0649', '\u0626'],
+    '\u0627': ['\u0623', '\u0625'],
+    '\u0647': ['\u0629'],
+    '\u0648': ['\u0624']
+  };
+
 
   var state = null;
   var prefs = loadPrefs();
@@ -184,6 +191,47 @@
     };
     replay();
     render();
+  }
+
+  function statsKey(mode) { return 'kalima_stats_' + mode; }
+
+  function loadStats(mode) {
+    try {
+      var v = JSON.parse(localStorage.getItem(statsKey(mode)) || 'null');
+      if (v && typeof v.played === 'number') { v.dist = v.dist || {}; return v; }
+    } catch (e) {}
+    return { played: 0, won: 0, streak: 0, max: 0, dist: {} };
+  }
+
+  function recordStats() {
+    if (!state || state.recorded) return;
+    state.recorded = true;
+    var st = loadStats(state.mode);
+    st.played++;
+    if (state.won) {
+      st.won++;
+      st.streak++;
+      if (st.streak > st.max) st.max = st.streak;
+      var n = state.guesses.length;
+      st.dist[n] = (st.dist[n] || 0) + 1;
+    } else {
+      st.streak = 0;
+    }
+    try { localStorage.setItem(statsKey(state.mode), JSON.stringify(st)); } catch (e) {}
+  }
+
+  function statsHTML() {
+    var st = loadStats(state.mode);
+    var maxTries = state.cfg.tries;
+    var bars = '';
+    for (var i = 1; i <= maxTries; i++) {
+      var n = st.dist[i] || 0;
+      bars += '<div class="barrow"><span>' + i + '</span><i style="width:' + Math.max(4, n * 18) + 'px"></i><b>' + n + '</b></div>';
+    }
+    return '<div class="stats">' +
+      '<p class="statline">لعبت ' + st.played + ' · كسبت ' + st.won + ' · سلسلة ' + st.streak + ' (أحسن ' + st.max + ')</p>' +
+      '<div class="bars">' + bars + '</div>' +
+    '</div>';
   }
 
   function replay() {
@@ -345,6 +393,7 @@
         state.message = state.won ? 'عاش! جبتها في ' + state.guesses.length : 'خسرت، دي كانت الكلمة';
       }
     }
+    if (state.done) recordStats();
     state.anim = { row: state.guesses.length - 1 };
     render();
   }
@@ -389,30 +438,57 @@
 
   // ---------- sound ----------
   var audio = null, soundTimer = null, soundOn = false;
-  var NOTES = [261.63, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66, 261.63];
+  var CHORDS = [
+    [220.0, 261.63, 329.63],
+    [196.0, 246.94, 293.66],
+    [174.61, 220.0, 261.63],
+    [196.0, 246.94, 329.63]
+  ];
+  var MELODY = [440.0, 523.25, 493.88, 392.0, 440.0, 349.23, 392.0, 329.63];
+
+  function padNote(freq, t, dur, gain) {
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'triangle';
+    o.frequency.value = freq;
+    o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + dur * 0.35);
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  function melodyNote(freq, t) {
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.028, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    o.start(t); o.stop(t + 1.7);
+  }
+
   function startSound() {
     if (soundOn) return;
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     audio = new Ctx();
     soundOn = true;
-    var i = 0;
-    function tick() {
+    var chord = 0, mel = 0, step = 0;
+    function playChord() {
       if (!soundOn || !audio) return;
-      var o = audio.createOscillator(), g = audio.createGain();
-      o.type = 'sine';
-      o.frequency.value = NOTES[i % NOTES.length];
-      g.gain.value = 0;
-      o.connect(g); g.connect(audio.destination);
-      var t = audio.currentTime;
-      g.gain.linearRampToValueAtTime(0.05, t + 0.4);
-      g.gain.linearRampToValueAtTime(0, t + 1.2);
-      o.start(t); o.stop(t + 1.3);
-      i++;
+      var t = audio.currentTime + 0.05;
+      var notes = CHORDS[chord % CHORDS.length];
+      notes.forEach(function (f) { padNote(f, t, 4.2, 0.022); });
+      melodyNote(MELODY[mel % MELODY.length], t + 0.6);
+      melodyNote(MELODY[(mel + 2) % MELODY.length], t + 2.2);
+      chord++;
+      mel = (mel + 1) % MELODY.length;
     }
-    tick();
-    soundTimer = setInterval(tick, 1250);
+    playChord();
+    soundTimer = setInterval(playChord, 4200);
   }
+
   function stopSound() {
     soundOn = false;
     if (soundTimer) { clearInterval(soundTimer); soundTimer = null; }
@@ -510,6 +586,11 @@
         cells += '<i class="cell ' + (anim ? '' : st) + '"' + (anim ? ' data-i="' + c + '" data-st="' + st + '"' : '') + '>' + esc(ch || '') + '</i>';
       }
       out += '<div class="row5">' + cells + '</div>';
+      if (cfg.counts && per) {
+        var cc = 0, cp = 0, ca = 0;
+        per.forEach(function (x) { if (x === 'correct') cc++; else if (x === 'present') cp++; else ca++; });
+        out += '<div class="rowcounts"><b class="g">' + cc + '</b><b class="y">' + cp + '</b><b class="o">' + ca + '</b></div>';
+      }
     });
     out += '</div>';
     return out;
@@ -526,20 +607,11 @@
         if (k === '⌫') cls += ' wide';
         var col = (k.length === 1 && k !== '⌫') ? keyColor(k) : null;
         if (col && !cfg.counts) cls += ' ' + col;
-        return '<button class="' + cls + '" data-act="key" data-k="' + esc(k) + '">' + esc(k) + '</button>';
+        var hasAlts = ALTS[k] ? ' data-alts="1"' : '';
+        return '<button class="' + cls + '" data-act="key" data-k="' + esc(k) + '"' + hasAlts + '>' + esc(k) + '</button>';
       }).join('') + '</div>';
     }).join('');
     var counts = '';
-    if (cfg.counts && state.results.length) {
-      var last = null;
-      for (var li = state.results.length - 1; li >= 0; li--) {
-        if (state.results[li] && state.results[li][0]) { last = state.results[li][0]; break; }
-      }
-      var c1 = last ? last.filter(function (x) { return x === 'correct'; }).length : 0;
-      var c2 = last ? last.filter(function (x) { return x === 'present'; }).length : 0;
-      var c3 = last ? last.filter(function (x) { return x === 'absent'; }).length : 0;
-      counts = '<div class="counts"><b class="g">' + c1 + '</b><b class="y">' + c2 + '</b><b class="o">' + c3 + '</b></div>';
-    }
     var extra = '';
     if (!state.done) {
       if (cfg.avoid) {
@@ -547,12 +619,13 @@
         if (rem !== null) extra += '<p class="left">فاضل ' + rem + ' كلمة ممكنة</p>';
         extra += '<button class="ghost small" data-act="undo">تراجع (' + state.undos + ')</button>';
       }
-      if (cfg.counts) extra += '<button class="ghost small" data-act="hint">تلميح</button>';
+      if (cfg.counts) extra += '<button class="ghost small" data-act="hint">تلميح (لو خدته تخسر الكلمة)</button>';
     }
     var result = '';
     if (showDone) {
       result = '<div class="result">' +
         '<p class="msg">' + esc(state.message) + '</p>' +
+        statsHTML() +
         '<p class="ans">الكلمة كانت ' + state.answers.map(function (a) { return ANSWERS[a]; }).join(' / ') + '</p>' +
         '<pre class="grid">' + esc(shareText()) + '</pre>' +
         '<button class="primary" data-act="copy">انسخ النتيجة</button>' +
@@ -650,6 +723,48 @@
     render();
   }
 
+  var altTimer = null, altOpened = false;
+
+  function closeAlt() {
+    var el = document.getElementById('altpop');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    altOpened = false;
+  }
+
+  function openAlt(btn) {
+    var k = btn.getAttribute('data-k');
+    var alts = ALTS[k];
+    if (!alts) return;
+    closeAlt();
+    var r = btn.getBoundingClientRect();
+    var el = document.createElement('div');
+    el.id = 'altpop';
+    el.className = 'altpop';
+    el.innerHTML = [k].concat(alts).map(function (ch) {
+      return '<button data-act="keyalt" data-k="' + esc(ch) + '">' + esc(ch) + '</button>';
+    }).join('');
+    document.body.appendChild(el);
+    var w = el.offsetWidth || 150;
+    var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    el.style.left = left + 'px';
+    el.style.top = Math.max(8, r.top - 58) + 'px';
+    altOpened = true;
+  }
+
+  document.addEventListener('pointerdown', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('[data-act="key"][data-alts]') : null;
+    if (!btn) { if (altOpened) closeAlt(); return; }
+    altTimer = setTimeout(function () { altTimer = null; openAlt(btn); }, 320);
+  }, true);
+
+  document.addEventListener('pointerup', function () {
+    if (altTimer) { clearTimeout(altTimer); altTimer = null; }
+  }, true);
+
+  document.addEventListener('pointercancel', function () {
+    if (altTimer) { clearTimeout(altTimer); altTimer = null; }
+  }, true);
+
   try { document.body.classList.add('intro'); } catch (e) {}
   runIntro();
   firstGestureMusic();
@@ -691,13 +806,21 @@
       return;
     }
     if (act === 'hint') {
-      var h = word500Hint();
-      state.message = h ? 'كلمة تنفع: ' + h : 'مش لاقي كلمة';
+      if (!state || state.done) return;
+      state.done = true;
+      state.won = false;
+      state.message = 'خدت تلميح، الكلمة راحت عليك';
+      recordStats();
       render();
       return;
     }
     if (act === 'undo') { undo(); return; }
-    if (act === 'key') { typeKey(el.getAttribute('data-k')); return; }
+    if (act === 'key') {
+      if (altOpened) { altOpened = false; return; }
+      typeKey(el.getAttribute('data-k'));
+      return;
+    }
+    if (act === 'keyalt') { closeAlt(); typeKey(el.getAttribute('data-k')); return; }
     if (act === 'copy') { copyShare(); return; }
     if (act === 'again') { newEndlessWord(); return; }
     if (act === 'home') { state = null; render(); return; }
