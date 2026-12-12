@@ -114,6 +114,3 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 @media (prefers-reduced-motion: reduce){.splash-inner{transition:none}body.revealed #app{transition:none}}
 
 .counts{direction:ltr;justify-content:center}
-
-.left{color:var(--muted);font-size:.85rem;text-align:center;margin:10px 0 0}
-.ghost.small{padding:8px 14px;font-size:.85rem;margin:8px auto 0;display:block}
