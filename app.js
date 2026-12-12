@@ -420,7 +420,7 @@
         '<p class="hint">' + (showDone ? '' : 'محاولة ' + (state.guesses.length + 1) + ' من ' + cfg.tries) + '</p>' +
         '<div class="boards">' + boards + '</div>' +
         counts +
-        '<p class="flash">' + (showDone ? '' : esc(state.message)) + '</p>' +
+        '<p class="flash">' + (showDone || state.anim ? '' : esc(state.message)) + '</p>' +
         '<div class="kb">' + kb + '</div>' +
         '<button class="enter" data-act="key" data-k="إدخال">إدخال</button>' +
         result +
