@@ -220,6 +220,33 @@
     try { localStorage.setItem(statsKey(state.mode), JSON.stringify(st)); } catch (e) {}
   }
 
+  function nextPuzzleText() {
+    var now = new Date();
+    var next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+    var mins = Math.max(1, Math.round((next - now) / 60000));
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return 'اللغز الجديد بعد ' + (h > 0 ? h + ' ساعة و' : '') + m + ' دقيقة';
+  }
+
+  function howToHTML() {
+    function row(word, marks) {
+      var cells = '';
+      for (var i = 0; i < 5; i++) {
+        cells += '<i class="cell ' + (marks[i] || '') + '">' + esc(word.charAt(i)) + '</i>';
+      }
+      return '<div class="row5">' + cells + '</div>';
+    }
+    return '<p class="sheet-title">إزاي تلعب</p>' +
+      '<p class="howline">خمن الكلمة في 6 محاولات. كل محاولة لازم تكون كلمة من 5 حروف.</p>' +
+      row('مدرسة', ['correct', '', '', '', '']) +
+      '<p class="howline">الحرف الأخضر في مكانه الصح.</p>' +
+      row('سلامة', ['', 'present', '', '', '']) +
+      '<p class="howline">الحرف الأصفر في الكلمة بس في مكان تاني.</p>' +
+      row('تجارة', ['', '', '', 'absent', '']) +
+      '<p class="howline">الحرف الرمادي مش في الكلمة خالص.</p>' +
+      '<button class="lvlrow cancel" data-act="closesheet">تمام</button>';
+  }
+
   function statsHTML() {
     var st = loadStats(state.mode);
     var maxTries = state.cfg.tries;
@@ -415,7 +442,9 @@
   function shareText() {
     var lines = [];
     var score = state.guesses.length + '/' + state.cfg.tries;
-    lines.push('\u0643\u0644\u0645\u0629 \u2014 ' + state.cfg.title + ' \u2014 ' + puzzleNo() + ' \u2014 ' + score);
+    var name = state.mode === 'classic' ? '\u0648\u0648\u0631\u062F\u0644' : state.cfg.title;
+    lines.push(name + ' ' + puzzleNo() + ' ' + score);
+    lines.push('');
     state.results.forEach(function (per) {
       per.forEach(function (row) {
         var line = '';
@@ -504,6 +533,7 @@
     var dark = prefs.dark ? 'غامق' : 'فاتح';
     return '' +
       '<div class="settings' + (inline ? ' inline' : '') + '">' +
+        '<button class="iconbtn" data-act="howto">؟</button>' +
         '<button class="iconbtn" data-act="settings">إعدادات</button>' +
         '<div class="panel" id="panel" hidden>' +
           '<button class="row" data-act="toggle-dark"><span>الوضع</span><b>' + dark + '</b></button>' +
@@ -633,6 +663,7 @@
         statsHTML() +
         '<p class="ans">الكلمة كانت ' + state.answers.map(function (a) { return ANSWERS[a]; }).join(' / ') + '</p>' +
         '<pre class="grid">' + esc(shareText()) + '</pre>' +
+        (state.mode === 'classic' ? '<p class="nextpuzzle">' + nextPuzzleText() + '</p>' : '') +
         '<button class="primary" data-act="copy">انسخ النتيجة</button>' +
         (state.mode === 'endless' ? '<button class="ghost" data-act="again">كلمة جديدة</button>' : '') +
         '<button class="ghost" data-act="home">رجوع</button>' +
@@ -807,6 +838,15 @@
       return;
     }
     if (act === 'closesheet') { closeSheet(); return; }
+    if (act === 'howto') {
+      closeSheet();
+      var hs = document.createElement('div');
+      hs.id = 'optsheet';
+      hs.className = 'sheet';
+      hs.innerHTML = howToHTML();
+      document.body.appendChild(hs);
+      return;
+    }
     if (act === 'toggle-hard') {
       prefs.hard = !prefs.hard;
       savePrefs(); render();
