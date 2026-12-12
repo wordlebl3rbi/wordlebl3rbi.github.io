@@ -117,3 +117,16 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 
 .left{color:var(--muted);font-size:.85rem;text-align:center;margin:10px 0 0}
 .ghost.small{padding:8px 14px;font-size:.85rem;margin:8px auto 0;display:block}
+
+.altpop{position:fixed;z-index:45;display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.altpop button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:1.15rem;color:var(--ink)}
+.rowcounts{display:flex;gap:4px;justify-content:center;direction:ltr;margin:0 0 6px}
+.rowcounts b{min-width:24px;padding:1px 6px;border-radius:6px;font-size:.75rem;color:#fff;text-align:center}
+.rowcounts b.g{background:var(--g)} .rowcounts b.y{background:var(--y)} .rowcounts b.o{background:var(--o)}
+.stats{margin:10px 0 6px;text-align:center}
+.statline{color:var(--muted);font-size:.85rem;margin:0 0 8px}
+.bars{display:flex;flex-direction:column;gap:4px;align-items:stretch;max-width:260px;margin:0 auto}
+.barrow{display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--muted);direction:ltr}
+.barrow span{width:14px;text-align:right}
+.barrow i{display:block;height:12px;background:var(--g);border-radius:3px;min-width:4px}
+.barrow b{font-weight:600;color:var(--ink)}
