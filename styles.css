@@ -155,3 +155,15 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 .play.multi .boards .board{max-width:100%}
 .board{max-width:100%}
 .w5row{max-width:100%}
+
+/* three-part result line */
+.resultline{display:flex;gap:8px;justify-content:center;align-items:stretch;margin:10px 0 6px}
+.resultline .rpart{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:10px;background:var(--card);border:1px solid var(--tile-line)}
+.resultline .rpart span{font-size:.68rem;color:var(--muted)}
+.resultline .rpart b{font-size:1rem;line-height:1.3}
+.resultline .rp-g b{color:var(--g)}
+.resultline .rp-y b{color:var(--y)}
+.resultline .rp-o b{color:var(--o)}
+/* وورد 500 board: smaller tiles so the row and its counts sit inside the frame */
+.play:not(.multi) .w5row .cell{width:42px;height:42px;font-size:1.2rem}
+.play:not(.multi) .w5row{gap:5px}
