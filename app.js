@@ -160,6 +160,7 @@
   }
 
   function startMode(mode, key) {
+    try { history.pushState({ k: 'game' }, ''); } catch (e) {}
     var base = MODES[mode];
     var prev = loadProgress(mode);
     var variant = null, v = null, cfg = base, k;
@@ -499,6 +500,7 @@
   }
 
   function startSound() {
+    return;
     if (soundOn) return;
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
@@ -538,8 +540,7 @@
         '<button class="iconbtn" data-act="settings">إعدادات</button>' +
         '<div class="panel" id="panel" hidden>' +
           '<button class="row" data-act="toggle-dark"><span>الوضع</span><b>' + dark + '</b></button>' +
-          '<button class="row" data-act="toggle-sound"><span>الصوت</span><b>' + (soundOn ? 'مفتوح' : 'مقفول') + '</b></button>' +
-          '<button class="row" data-act="toggle-hard"><span>الوضع الصعب</span><b>' + (prefs.hard ? 'مفتوح' : 'مقفول') + '</b></button>' +
+                    '<button class="row" data-act="toggle-hard"><span>الوضع الصعب</span><b>' + (prefs.hard ? 'مفتوح' : 'مقفول') + '</b></button>' +
         '</div>' +
       '</div>';
   }
@@ -797,6 +798,7 @@
   }
 
   document.addEventListener('pointerdown', function (ev) {
+    if (ev.target && ev.target.closest && ev.target.closest('#altpop')) return;
     var btn = ev.target.closest ? ev.target.closest('[data-act="key"][data-alts]') : null;
     if (!btn) { if (altOpened) closeAlt(); return; }
     altTimer = setTimeout(function () { altTimer = null; openAlt(btn); }, 320);
@@ -812,7 +814,6 @@
 
   try { document.body.classList.add('intro'); } catch (e) {}
   runIntro();
-  firstGestureMusic();
 
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-act]');
@@ -886,9 +887,38 @@
       render();
       return;
     }
+    if (act === 'resume') { var _ls = document.getElementById('leavesheet'); if (_ls && _ls.parentNode) _ls.parentNode.removeChild(_ls); return; }
+    if (act === 'leave') { var _ls2 = document.getElementById('leavesheet'); if (_ls2 && _ls2.parentNode) _ls2.parentNode.removeChild(_ls2); state = null; try { history.replaceState({ k: 'home' }, ''); } catch (e) {} render(); return; }
     if (act === 'copy') { copyShare(); return; }
     if (act === 'again') { newEndlessWord(); return; }
-    if (act === 'home') { state = null; render(); return; }
+    if (act === 'home') { state = null; try { history.replaceState({ k: 'home' }, ''); } catch (e) {} render(); return; }
+  });
+
+  function leaveSheet() {
+    var old = document.getElementById('leavesheet');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var el = document.createElement('div');
+    el.id = 'leavesheet';
+    el.className = 'sheet';
+    el.innerHTML = '<p class="sheet-title">اللعبة لسه شغالة</p>' +
+      '<p class="sheet-note">تحب تكمل من مكانك ولا ترجع للرئيسية؟</p>' +
+      '<button class="lvlrow" data-act="resume"><b>كمّل اللعبة</b><span>ترجع لنفس المحاولة</span></button>' +
+      '<button class="lvlrow" data-act="leave"><b>اخرج للرئيسية</b><span>محاولاتك محفوظة</span></button>';
+    document.body.appendChild(el);
+  }
+
+  try { history.replaceState({ k: 'home' }, ''); } catch (e) {}
+  window.addEventListener('popstate', function () {
+    if (!state) { try { history.pushState({ k: 'home' }, ''); } catch (e) {} return; }
+    var inProgress = !state.done && (((state.guesses && state.guesses.length) || 0) + ((state.current && state.current.length) || 0) > 0);
+    if (inProgress) {
+      try { history.pushState({ k: 'game' }, ''); } catch (e) {}
+      leaveSheet();
+      return;
+    }
+    state = null;
+    try { history.replaceState({ k: 'home' }, ''); } catch (e) {}
+    render();
   });
 
   document.addEventListener('keydown', function (ev) {
