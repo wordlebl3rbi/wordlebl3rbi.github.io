@@ -154,7 +154,7 @@
       else left[a[i]] = (left[a[i]] || 0) + 1;
     }
     for (i = 0; i < 5; i++) {
-      if (res[i] === 'correct') continue;
+      if (res[i] === 'correct' || res[i] === 'blank') continue;
       if (left[g[i]] > 0) { res[i] = 'present'; left[g[i]]--; }
       else res[i] = 'absent';
     }
