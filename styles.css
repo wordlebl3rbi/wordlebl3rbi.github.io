@@ -173,3 +173,7 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 .cardwrap .card{width:100%;padding-bottom:48px}
 .chipend{position:absolute;inset-inline-start:10px;bottom:10px;padding:4px 10px;border-radius:999px;border:1px solid var(--tile-line);background:var(--card);color:var(--muted);font:inherit;font-size:.75rem;cursor:pointer}
 .chipend:active{transform:scale(.97)}
+
+/* blank tile (space key) */
+.cell.blank{background:var(--card);border:1px dashed var(--tile-line);color:var(--muted)}
+.key[data-k="_"]{min-width:34px}
