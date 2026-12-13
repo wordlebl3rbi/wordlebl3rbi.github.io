@@ -651,6 +651,7 @@
         '<h2>ألعاب تانية</h2>' +
         '<div class="cards">' + others + '</div>' +
         '<p class="foot">لغز واحد كل يوم. من غير تسجيل ولا إعلانات.</p>' +
+        '<p class="visits" id="visits" hidden></p>' +
       '</main>';
   }
 
@@ -797,9 +798,39 @@
     document.addEventListener('keydown', once, true);
   }
 
+  var visitsValue = null;
+
+  function fillVisits() {
+    if (visitsValue === null) return;
+    var el = document.getElementById('visits');
+    if (!el) return;
+    el.textContent = 'الزيارات ' + visitsValue;
+    el.hidden = false;
+  }
+
+  // counted once per page load, after the game is already on screen.
+  // never awaited, never retried, and silently dropped if the service is down.
+  function initVisits() {
+    try { if (location.protocol.indexOf('http') !== 0) return; } catch (e) { return; }
+    var ctl = null, timer = null;
+    try {
+      ctl = new AbortController();
+      timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 4000);
+    } catch (e) { ctl = null; }
+    fetch('https://abacus.jasoncameron.dev/hit/wordlebl3rbi/site', {
+      mode: 'cors', cache: 'no-store', signal: ctl ? ctl.signal : undefined
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (timer) clearTimeout(timer);
+      if (!j || typeof j.value !== 'number' || !isFinite(j.value)) return;
+      visitsValue = String(j.value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      fillVisits();
+    }).catch(function () { if (timer) clearTimeout(timer); });
+  }
+
   function render() {
     document.body.classList.toggle('dark', !!prefs.dark);
     app.innerHTML = state ? gameHTML() : startHTML();
+    fillVisits();
     if (state && state.anim) runFlip();
   }
 
@@ -1006,4 +1037,5 @@
   }
 
   render();
+  setTimeout(initVisits, 1200);
 })();
