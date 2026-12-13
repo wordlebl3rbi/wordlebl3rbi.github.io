@@ -1,4 +1,4 @@
-const CACHE = 'kalima-v31';
+const CACHE = 'kalima-v32';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'words.js', 'allowed.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -8,7 +8,9 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf('/download/') === 0 || /\.apk$/i.test(url.pathname)) return;
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
     const copy = res.clone();
     caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
