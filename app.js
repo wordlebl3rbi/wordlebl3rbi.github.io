@@ -17,7 +17,8 @@
   function letters(s) {
     return String(s || '')
       .replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, '')
-      .replace(/[^\u0621-\u064A]/g, '')
+      .replace(/[^\u0621-\u064A_]/g, '')
+      .replace(/_/g, '#')
       .split('');
   }
   var FOLDED = ANSWERS.map(fold);
@@ -113,7 +114,7 @@
   var KB = [
     ['\u0636', '\u0635', '\u062B', '\u0642', '\u0641', '\u063A', '\u0639', '\u0647', '\u062E', '\u062D', '\u062C', '\u062F'],
     ['\u0634', '\u0633', '\u064A', '\u0628', '\u0644', '\u0627', '\u062A', '\u0646', '\u0645', '\u0643', '\u0637'],
-    ['\u0630', '\u0621', '\u0648', '\u0631', '\u0644\u0627', '\u0632', '\u0638', '\u232B']
+    ['\u0630', '\u0621', '\u0648', '\u0631', '\u0644\u0627', '\u0632', '\u0638', '_', '\u232B']
   ];
   var ALTS = {
     '\u064A': ['\u0649', '\u0626'],
@@ -148,6 +149,7 @@
     var g = letters(guess), a = letters(answer);
     var res = [null, null, null, null, null], left = {}, i;
     for (i = 0; i < 5; i++) {
+      if (g[i] === '#') { res[i] = 'blank'; left[a[i]] = (left[a[i]] || 0) + 1; continue; }
       if (g[i] === a[i]) res[i] = 'correct';
       else left[a[i]] = (left[a[i]] || 0) + 1;
     }
@@ -407,8 +409,9 @@
 
   function submit() {
     var g = state.current;
-    if (fold(g).length !== 5) { state.message = 'الحروف ناقصة'; render(); return; }
-    if (ALLOWED && ALLOWED.size > 100 && !ALLOWED.has(fold(g))) {
+    var hasBlank = g.indexOf('_') >= 0;
+    if (hasBlank ? g.length !== 5 : fold(g).length !== 5) { state.message = 'الحروف ناقصة'; render(); return; }
+    if (!hasBlank && ALLOWED && ALLOWED.size > 100 && !ALLOWED.has(fold(g))) {
       state.message = 'الكلمة دي مش في القاموس'; render(); return;
     }
     if (state.cfg.avoid) {
@@ -459,7 +462,7 @@
       per.forEach(function (row) {
         var line = '';
         row.forEach(function (st) {
-          line += st === 'correct' ? '\uD83D\uDFE9' : st === 'present' ? '\uD83D\uDFE8' : '\u2B1B';
+          line += st === 'correct' ? '\uD83D\uDFE9' : st === 'present' ? '\uD83D\uDFE8' : st === 'blank' ? '\u2B1C' : '\u2B1B';
         });
         lines.push(line);
       });
@@ -964,6 +967,7 @@
     if (!state || state.done) return;
     if (ev.key === 'Backspace') { typeKey('⌫'); ev.preventDefault(); return; }
     if (ev.key === 'Enter') { typeKey('إدخال'); ev.preventDefault(); return; }
+    if (ev.key === ' ' || ev.key === 'Spacebar') { typeKey('_'); ev.preventDefault(); return; }
     if (ev.key.length === 1 && /[\u0621-\u064A]/.test(ev.key)) typeKey(ev.key);
   });
 
