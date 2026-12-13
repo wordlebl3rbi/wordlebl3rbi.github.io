@@ -1,4 +1,4 @@
-const CACHE = 'kalima-v34';
+const CACHE = 'kalima-v35';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'words.js', 'allowed.js', 'manifest.webmanifest', 'privacy.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
