@@ -37,6 +37,7 @@ h2{font-size:1.05rem;margin:8px 0 12px}
 .card b{font-size:1rem}
 .card span{color:var(--muted);font-size:.78rem;line-height:1.6}
 .foot{color:var(--muted);font-size:.75rem;margin:22px 0 0}
+.visits{color:var(--muted);font-size:.66rem;margin:6px 0 0;opacity:.8;text-align:center}
 .bar{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 4px;max-width:520px;margin:0 auto}
 .bar .mode{font-weight:600;font-size:.95rem}
 .play{max-width:520px;margin:0 auto;padding:6px 12px}
