@@ -353,23 +353,51 @@
     return null;
   }
 
-  function dontViolation(g) { return breaksClue(letters(g), dontConstraints()); }
+  function dontClues() {
+    var out = [];
+    state.guesses.forEach(function (pg, gi) {
+      var per = state.results[gi];
+      if (!per || !per[0]) return;
+      out.push({ g: letters(pg).join(''), per: per[0] });
+    });
+    return out;
+  }
+
+  // a candidate answer is still possible only if it would have produced
+  // exactly the same colours for every guess already played
+  function matchesClues(w, clues) {
+    for (var i = 0; i < clues.length; i++) {
+      var r = score(clues[i].g, w);
+      for (var c = 0; c < 5; c++) {
+        if (clues[i].per[c] === 'blank') continue;
+        if (r[c] !== clues[i].per[c]) return false;
+      }
+    }
+    return true;
+  }
+
+  function dontViolation(g) {
+    var clues = dontClues();
+    if (!clues.length) return null;
+    if (matchesClues(letters(g).join(''), clues)) return null;
+    var msg = breaksClue(letters(g), dontConstraints());
+    return msg || 'الرد ده بيخالف المعلومات اللي عندك';
+  }
 
   function foldChar(c) {
     return c.replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627').replace(/[\u0649\u0626]/g, '\u064A').replace(/\u0624/g, '\u0648').replace(/\u0629/g, '\u0647');
   }
 
   function dontRemaining() {
-    if (!ALLOWED || !ALLOWED.size) return null;
-    var cons = dontConstraints(), fg = {}, fy = {}, fr = {}, n = 0;
-    Object.keys(cons.greens).forEach(function (i) { fg[i] = foldChar(cons.greens[i]); });
-    Object.keys(cons.yellows).forEach(function (c) { fy[foldChar(c)] = 1; });
-    Object.keys(cons.grays).forEach(function (c) { fr[foldChar(c)] = 1; });
-    ALLOWED.forEach(function (w) {
-      if (w.length === 5 && !breaksClue(w.split(''), { greens: fg, yellows: fy, grays: fr })) n++;
-    });
+    if (!ANSWERS.length) return null;
+    var clues = dontClues(), n = 0;
+    for (var i = 0; i < ANSWERS.length; i++) {
+      var w = ANSWER_LETTERS[i];
+      if (w.length === 5 && matchesClues(w, clues)) n++;
+    }
     return n;
   }
+
 
   function word500Hint() {
     if (!ALLOWED || !ALLOWED.size) return null;
