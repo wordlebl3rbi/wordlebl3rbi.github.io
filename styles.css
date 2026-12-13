@@ -167,3 +167,9 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 /* وورد 500 board: smaller tiles so the row and its counts sit inside the frame */
 .play:not(.multi) .w5row .cell{width:42px;height:42px;font-size:1.2rem}
 .play:not(.multi) .w5row{gap:5px}
+
+/* endless chip on each game card */
+.cardwrap{position:relative;display:block}
+.cardwrap .card{width:100%}
+.chipend{position:absolute;inset-inline-start:10px;bottom:10px;padding:4px 10px;border-radius:999px;border:1px solid var(--tile-line);background:var(--card);color:var(--muted);font:inherit;font-size:.75rem;cursor:pointer}
+.chipend:active{transform:scale(.97)}
