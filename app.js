@@ -459,6 +459,22 @@
     return lines.join('\n');
   }
 
+  function resultLineHTML() {
+    var name = state.mode === 'classic' ? '\u0648\u0648\u0631\u062F\u0644' : state.cfg.title;
+    var score = state.guesses.length + '/' + state.cfg.tries;
+    return '<div class="resultline">' +
+      '<div class="rpart rp-g"><span>\u0627\u0644\u0644\u0639\u0628\u0629</span><b>' + esc(name) + '</b></div>' +
+      '<div class="rpart rp-y"><span>\u0631\u0642\u0645 \u0627\u0644\u0644\u063A\u0632</span><b>' + puzzleNo() + '</b></div>' +
+      '<div class="rpart rp-o"><span>\u0646\u062A\u064A\u062C\u062A\u0643</span><b>' + score + '</b></div>' +
+      '</div>';
+  }
+
+  function gridText() {
+    var t = shareText().split('\n');
+    var i = t.indexOf('');
+    return i >= 0 ? t.slice(i + 1).join('\n') : '';
+  }
+
   function copyShare() {
     var t = shareText();
     if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () {
@@ -673,7 +689,8 @@
         '<p class="msg">' + esc(state.message) + '</p>' +
         statsHTML() +
         '<p class="ans">الكلمة كانت ' + state.answers.map(function (a) { return ANSWERS[a]; }).join(' / ') + '</p>' +
-        '<pre class="grid">' + esc(shareText()) + '</pre>' +
+        resultLineHTML() +
+        '<pre class="grid">' + esc(gridText()) + '</pre>' +
         (state.mode === 'classic' ? '<p class="nextpuzzle">' + nextPuzzleText() + '</p>' : '') +
         '<button class="primary" data-act="copy">انسخ النتيجة</button>' +
         (state.mode === 'endless' ? '<button class="ghost" data-act="again">كلمة جديدة</button>' : '') +
