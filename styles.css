@@ -170,6 +170,6 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 
 /* endless chip on each game card */
 .cardwrap{position:relative;display:block}
-.cardwrap .card{width:100%;padding-bottom:34px}
+.cardwrap .card{width:100%;padding-bottom:48px}
 .chipend{position:absolute;inset-inline-start:10px;bottom:10px;padding:4px 10px;border-radius:999px;border:1px solid var(--tile-line);background:var(--card);color:var(--muted);font:inherit;font-size:.75rem;cursor:pointer}
 .chipend:active{transform:scale(.97)}
