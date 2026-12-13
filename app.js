@@ -140,7 +140,7 @@
     try { return JSON.parse(localStorage.getItem(storeKey(mode)) || 'null'); } catch (e) { return null; }
   }
   function saveProgress() {
-    if (!state || state.mode === 'endless') return;
+    if (!state || state.mode === 'endless' || state.endless) return;
     try { localStorage.setItem(storeKey(state.mode), JSON.stringify({ guesses: state.guesses, answers: state.answers, variant: state.variant || null, undos: state.undos, marks: state.marks || {} })); } catch (e) {}
   }
 
@@ -159,10 +159,10 @@
     return res;
   }
 
-  function startMode(mode, key) {
+  function startMode(mode, key, endless) {
     try { history.pushState({ k: 'game' }, ''); } catch (e) {}
     var base = MODES[mode];
-    var prev = loadProgress(mode);
+    var prev = endless ? null : loadProgress(mode);
     var variant = null, v = null, cfg = base, k;
     if (base.variants) {
       variant = (key && base.variants[key]) ? key : ((prev && prev.variant && base.variants[prev.variant]) ? prev.variant : 'classic');
@@ -174,7 +174,12 @@
     }
     var answers, guesses = [];
     var resume = prev && prev.answers && prev.answers.length === cfg.boards && (!variant || prev.variant === variant);
-    if (resume) {
+    if (endless) {
+      answers = [];
+      for (var _b = 0; _b < cfg.boards; _b++) {
+        answers.push(mode === 'word500' && v && v.pool ? poolPick(v.pool) : Math.floor(Math.random() * N));
+      }
+    } else if (resume) {
       answers = prev.answers; guesses = prev.guesses || [];
     } else if (mode === 'word500') {
       answers = [poolPick(v.pool)];
@@ -186,7 +191,7 @@
       answers = seeded(puzzleNo() * 97 + cfg.salt * 7919, cfg.boards, [classicIndex()]);
     }
     state = {
-      mode: mode, cfg: cfg, variant: variant, answers: answers, guesses: guesses,
+      mode: mode, cfg: cfg, variant: variant, answers: answers, guesses: guesses, endless: !!endless,
       undos: (prev && resume && typeof prev.undos === 'number') ? prev.undos : 5,
       marks: (prev && resume && prev.marks) ? prev.marks : {},
       current: '', done: false, won: false, message: ''
@@ -206,7 +211,7 @@
   }
 
   function recordStats() {
-    if (!state || state.recorded) return;
+    if (!state || state.recorded || state.endless) return;
     state.recorded = true;
     var st = loadStats(state.mode);
     st.played++;
@@ -290,11 +295,14 @@
   }
 
   function newEndlessWord() {
-    var i = Math.floor(Math.random() * N);
-    state.answers = [i];
+    state.answers = [];
+    for (var _b = 0; _b < state.cfg.boards; _b++) {
+      state.answers.push(state.mode === 'word500' && state.cfg.pool ? poolPick(state.cfg.pool) : Math.floor(Math.random() * N));
+    }
     state.guesses = [];
     state.current = '';
-    state.done = false; state.won = false; state.message = '';
+    state.done = false; state.won = false; state.message = ''; state.recorded = false;
+    state.solvedAt = null; state.results = null; state.anim = null;
     replay();
     render();
   }
@@ -596,7 +604,8 @@
     }).join('');
     var others = ['dordle', 'quordle', 'octordle', 'word500', 'dont'].map(function (m) {
       var d = { dordle: 'كلمتين في نفس الوقت، 7 محاولات', quordle: '4 كلمات في نفس الوقت، و3 مستويات', octordle: '8 كلمات في نفس الوقت، و3 مستويات', word500: '8 محاولات، والأرقام بتعدّ الحروف بس، و3 مستويات', dont: '6 محاولات، والمطلوب إنك متوصلش للكلمة' }[m];
-      return '<button class="card" data-act="mode" data-mode="' + m + '"><b>' + MODES[m].title + '</b><span>' + d + '</span></button>';
+      return '<div class="cardwrap"><button class="card" data-act="mode" data-mode="' + m + '"><b>' + MODES[m].title + '</b><span>' + d + '</span></button>' +
+        '<button class="chipend" data-act="endlessmode" data-mode="' + m + '">لا نهائي</button></div>';
     }).join('');
     return '' +
       settingsHTML() +
@@ -693,7 +702,7 @@
         '<pre class="grid">' + esc(gridText()) + '</pre>' +
         (state.mode === 'classic' ? '<p class="nextpuzzle">' + nextPuzzleText() + '</p>' : '') +
         '<button class="primary" data-act="copy">انسخ النتيجة</button>' +
-        (state.mode === 'endless' ? '<button class="ghost" data-act="again">كلمة جديدة</button>' : '') +
+        (state.endless ? '<button class="ghost" data-act="again">كلمة جديدة</button>' : '') +
         '<button class="ghost" data-act="home">رجوع</button>' +
       '</div>';
     }
@@ -852,6 +861,14 @@
       prefs.sound = !soundOn;
       if (soundOn) stopSound(); else startSound();
       savePrefs(); render(); document.getElementById('panel').hidden = false; return;
+    }
+    if (act === 'endlessmode') {
+      var em = el.getAttribute('data-mode');
+      var ebase = MODES[em];
+      var ekey = (ebase && ebase.variants) ? Object.keys(ebase.variants)[0] : null;
+      closeSheet();
+      startMode(em, ekey, true);
+      return;
     }
     if (act === 'mode') {
       var m = el.getAttribute('data-mode');
