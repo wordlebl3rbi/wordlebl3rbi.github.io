@@ -470,37 +470,41 @@
   // ---------- sound ----------
   var audio = null, soundTimer = null, soundOn = false;
   var CHORDS = [
-    [220.0, 261.63, 329.63],
-    [196.0, 246.94, 293.66],
     [174.61, 220.0, 261.63],
-    [196.0, 246.94, 329.63]
+    [146.83, 196.0, 246.94],
+    [130.81, 164.81, 196.0],
+    [146.83, 185.0, 220.0]
   ];
-  var MELODY = [440.0, 523.25, 493.88, 392.0, 440.0, 349.23, 392.0, 329.63];
+  var MELODY = [329.63, 293.66, 261.63, 220.0, 196.0, 174.61];
 
   function padNote(freq, t, dur, gain) {
-    var o = audio.createOscillator(), g = audio.createGain();
-    o.type = 'triangle';
+    var o = audio.createOscillator(), g = audio.createGain(), f = audio.createBiquadFilter();
+    o.type = 'sine';
     o.frequency.value = freq;
-    o.connect(g); g.connect(audio.destination);
+    f.type = 'lowpass';
+    f.frequency.value = 900;
+    o.connect(f); f.connect(g); g.connect(audio.destination);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(gain, t + dur * 0.35);
-    g.gain.linearRampToValueAtTime(0, t + dur);
-    o.start(t); o.stop(t + dur + 0.05);
+    g.gain.linearRampToValueAtTime(gain || 0.014, t + 0.9);
+    g.gain.linearRampToValueAtTime((gain || 0.014) * 0.7, t + dur - 1.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); o.stop(t + dur + 0.1);
   }
 
   function melodyNote(freq, t) {
-    var o = audio.createOscillator(), g = audio.createGain();
+    var o = audio.createOscillator(), g = audio.createGain(), f = audio.createBiquadFilter();
     o.type = 'sine';
     o.frequency.value = freq;
-    o.connect(g); g.connect(audio.destination);
+    f.type = 'lowpass';
+    f.frequency.value = 1400;
+    o.connect(f); f.connect(g); g.connect(audio.destination);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.028, t + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-    o.start(t); o.stop(t + 1.7);
+    g.gain.linearRampToValueAtTime(0.012, t + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+    o.start(t); o.stop(t + 2.3);
   }
 
   function startSound() {
-    return;
     if (soundOn) return;
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
@@ -511,14 +515,13 @@
       if (!soundOn || !audio) return;
       var t = audio.currentTime + 0.05;
       var notes = CHORDS[chord % CHORDS.length];
-      notes.forEach(function (f) { padNote(f, t, 4.2, 0.022); });
-      melodyNote(MELODY[mel % MELODY.length], t + 0.6);
-      melodyNote(MELODY[(mel + 2) % MELODY.length], t + 2.2);
+      notes.forEach(function (f) { padNote(f, t, 7.4, 0.014); });
+      if (chord % 2 === 0) melodyNote(MELODY[mel % MELODY.length], t + 1.4);
       chord++;
       mel = (mel + 1) % MELODY.length;
     }
     playChord();
-    soundTimer = setInterval(playChord, 4200);
+    soundTimer = setInterval(playChord, 6800);
   }
 
   function stopSound() {
@@ -540,7 +543,8 @@
         '<button class="iconbtn" data-act="settings">إعدادات</button>' +
         '<div class="panel" id="panel" hidden>' +
           '<button class="row" data-act="toggle-dark"><span>الوضع</span><b>' + dark + '</b></button>' +
-                    '<button class="row" data-act="toggle-hard"><span>الوضع الصعب</span><b>' + (prefs.hard ? 'مفتوح' : 'مقفول') + '</b></button>' +
+                    '<button class="row" data-act="toggle-sound"><span>الصوت</span><b>' + (soundOn ? 'مفتوح' : 'مقفول') + '</b></button>' +
+          '<button class="row" data-act="toggle-hard"><span>الوضع الصعب</span><b>' + (prefs.hard ? 'مفتوح' : 'مقفول') + '</b></button>' +
         '</div>' +
       '</div>';
   }
@@ -814,6 +818,7 @@
 
   try { document.body.classList.add('intro'); } catch (e) {}
   runIntro();
+  firstGestureMusic();
 
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-act]');
