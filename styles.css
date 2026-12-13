@@ -147,11 +147,11 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 .cell.markable:active{transform:scale(.96)}
 
 /* multi-board games: shrink to fit the phone width; single-board games keep وورد 500's tile size */
-.boards .cell{width:clamp(20px,6.4vw,30px);height:clamp(20px,6.4vw,30px);font-size:clamp(.68rem,2.6vw,.95rem);border-radius:6px}
-.boards .row5{gap:3px}
-.boards .w5row{gap:5px}
-.boards .rowcounts{gap:2px}
-.boards .rowcounts b{min-width:15px;padding:0 3px;font-size:.6rem}
-.boards .board{max-width:100%}
+.play.multi .boards .cell{width:clamp(20px,6.4vw,30px);height:clamp(20px,6.4vw,30px);font-size:clamp(.68rem,2.6vw,.95rem);border-radius:6px}
+.play.multi .boards .row5{gap:3px}
+.play.multi .boards .w5row{gap:5px}
+.play.multi .boards .rowcounts{gap:2px}
+.play.multi .boards .rowcounts b{min-width:15px;padding:0 3px;font-size:.6rem}
+.play.multi .boards .board{max-width:100%}
 .board{max-width:100%}
 .w5row{max-width:100%}
