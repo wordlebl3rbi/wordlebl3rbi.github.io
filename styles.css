@@ -145,3 +145,10 @@ body.revealed #app{opacity:1;transition:opacity .35s ease .1s}
 
 .cell.markable{cursor:pointer;user-select:none}
 .cell.markable:active{transform:scale(.96)}
+
+/* fit the board inside the phone frame */
+.cell{width:auto;height:auto;aspect-ratio:1/1;flex:1 1 0;min-width:0;max-width:52px;font-size:clamp(.85rem,4.4vw,1.5rem)}
+.row5{flex:0 1 auto;min-width:0;max-width:100%}
+.w5row{max-width:100%;min-width:0;flex-wrap:nowrap}
+.board,.boards{max-width:100%;min-width:0}
+.boards{overflow:hidden}
